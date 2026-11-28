@@ -29,6 +29,9 @@
 - `docs/adr/*.md`: architecture decision records, one decision each with the reason it was made.
   Add one when a decision is hard to reverse and would surprise a reader; supersede rather than
   rewrite.
+- `docs/research/*.md`: dated research findings, one question each, cited to primary sources,
+  which the wayfinder tickets that asked them link to. Correct a finding shown wrong, noting the
+  date; a new investigation adds a file rather than rewriting one.
 - `AGENTS.md`: guidance for every coding agent: what this is, commands, layout, the rules for every
   change, the development flow and the agent skills. Update when a command, a crate or a rule
   changes, the toolchain pins do (`rust-toolchain.toml`, `.nvmrc`), or `.claude/settings.json`
