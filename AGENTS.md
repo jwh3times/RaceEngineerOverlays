@@ -68,7 +68,8 @@ Once a PR is open, read [docs/agents/merging.md](docs/agents/merging.md).
 - `crates/irsdk`: iRacing shared-memory reader.
 - `crates/iracing`: iRacing adapter onto the model.
 - `apps/reo-cli`: developer CLI (`reo`).
-- `docs/`: architecture and decisions; `docs/agents/` holds the settings the shared skills read.
+- `docs/`: architecture and decisions; `docs/research/` holds dated research findings, and
+  `docs/agents/` the settings the shared skills read.
 - `scripts/`: repository scripts (Node, no dependencies) and their tests.
 - `tapes/`: local telemetry recordings for validation, ignored by git (rule 7). It holds
   `ai-race-10min.irdt` and `lmu-session.lmudt`, taken from upstream irDashies' test data (MIT,
