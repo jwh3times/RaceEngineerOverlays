@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <title>reo</title>
+  <rect width="32" height="32" rx="7" fill="#12161B"/>
+  <rect x="5" y="6.5" width="15" height="12" rx="2.5" fill="none" stroke="#F4F6F8" stroke-width="2.6"/>
+  <rect x="11" y="12.5" width="16" height="13" rx="2.5" fill="#FFB020" stroke="#12161B" stroke-width="2"/>
+  <path d="M14.5 19H23.5" fill="none" stroke="#12161B" stroke-width="2.4" stroke-linecap="round"/>
+</svg>
