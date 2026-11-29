@@ -37,6 +37,9 @@
   changes, the toolchain pins do (`rust-toolchain.toml`, `.nvmrc`), or `.claude/settings.json`
   does. The `shared:` blocks are written by `scripts/sync-agents.mjs`; never edit them here.
 - `CLAUDE.md`: imports `AGENTS.md` for Claude Code. `owner-only`.
+- `assets/brand/README.md`: the reo icon's files, its two designs, its colours and how to
+  regenerate and link them. Update when an icon file is added, removed or renamed, or a colour or
+  the output list of `assets/brand/render-icon.mjs` changes.
 - `docs/agents/*.md`: settings the shared skills read. Update when this repository's process
   changes, or the `main` or tag rulesets do (`open-pr.md` lists the `main` rules, `releases.md`
   and `merging.md` the tag rules).

@@ -70,6 +70,8 @@ Once a PR is open, read [docs/agents/merging.md](docs/agents/merging.md).
 - `apps/reo-cli`: developer CLI (`reo`).
 - `docs/`: architecture and decisions; `docs/research/` holds dated research findings, and
   `docs/agents/` the settings the shared skills read.
+- `assets/brand/`: the reo icon, its SVG sources and the generated PNG and ICO files, with
+  `render-icon.mjs` to regenerate them (its `README.md`).
 - `scripts/`: repository scripts (Node, no dependencies) and their tests.
 - `tapes/`: local telemetry recordings for validation, ignored by git (rule 7). It holds
   `ai-race-10min.irdt` and `lmu-session.lmudt`, taken from upstream irDashies' test data (MIT,
