@@ -6,10 +6,10 @@ tile. It stands for overlays on top of the sim.
 | File | Design | Use |
 | --- | --- | --- |
 | `favicon.svg` | small (16-unit grid) | browser tab icon |
-| `favicon.ico` | small at 16 and 32 px, detailed at 48 and 256 px | older browsers; the Windows executable and tray |
+| `favicon.ico` | small at 16 and 32 px, detailed at 48 and 256 px | older browsers; a Windows executable or tray icon |
 | `favicon-16.png`, `favicon-32.png`, `favicon-512.png` | small | single sizes |
 | `icon.svg` | detailed (32-unit grid) | the master for large sizes |
-| `icon-48.png` to `icon-1024.png` | detailed | touch and manifest icons; `icon-1024.png` is the source for Tauri's icon set |
+| `icon-48.png` to `icon-1024.png` | detailed | touch and manifest icons; `icon-1024.png` is the 1024 px source `tauri icon` takes to build an app's icon set |
 
 The small design exists because the detailed one blurs at 16 px and reads as a padlock: every edge
 sits on a whole pixel, the outline is a solid 2 px, and the line inside the amber pane is gone.
