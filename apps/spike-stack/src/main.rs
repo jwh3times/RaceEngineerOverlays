@@ -114,6 +114,9 @@ pub trait Renderer {
     /// How many times each widget's content changed and was redrawn. A low count
     /// means the run measured idle overlays, not updating ones.
     fn updates_per_widget(&self) -> u64;
+    /// Frames with new content that went to the screen so far: native counts
+    /// ticks it presented, WebView2 the frames each page painted an update in.
+    fn shown(&self) -> u64;
 }
 
 /// CPU seconds (kernel + user) the calling thread has used.
@@ -222,6 +225,7 @@ fn main() -> Result<()> {
     let mut fresh_us: Vec<f32> = Vec::with_capacity(cap);
     let mut msg = MSG::default();
     let (mut render_cpu0, mut feed_cpu0, mut dwm_cpu0) = (0.0, 0.0, None);
+    let (mut shown0, mut ticks0) = (0, 0);
     let handle = HANDLE(shared.event as *mut _);
 
     loop {
@@ -257,6 +261,8 @@ fn main() -> Result<()> {
             render_cpu0 = thread_cpu_s();
             feed_cpu0 = f64::from_bits(shared.feed_cpu.load(Ordering::Relaxed));
             dwm_cpu0 = meter::named_cpu_s("dwm.exe");
+            shown0 = renderer.as_ref().map_or(0, |r| r.shown());
+            ticks0 = shared.ticks.load(Ordering::Relaxed);
         }
         if measuring && now >= next_report {
             let r = meter.report();
@@ -316,6 +322,11 @@ fn main() -> Result<()> {
     if let Some(r) = renderer.as_ref() {
         println!("  renderer          {}", r.stats());
         println!("  updates/widget    {}", r.updates_per_widget());
+        println!(
+            "  shown             {:.1} frames/s with new content, sim ticks {:.1}/s",
+            r.shown().saturating_sub(shown0) as f64 / secs,
+            shared.ticks.load(Ordering::Relaxed).saturating_sub(ticks0) as f64 / secs
+        );
     }
     println!(
         "  priority          highest class in tree {}, processes outside the job {}",

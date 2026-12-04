@@ -2,7 +2,7 @@
 //! click-through windows as the native stack. Each snapshot is pushed as one
 //! `evaluate_script` call per WebView; the page updates only changed cells.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::fmt::Write as _;
 use std::num::NonZeroIsize;
 use std::rc::Rc;
@@ -36,6 +36,9 @@ pub struct Web {
     skipped: u64,
     /// Pages whose script ran and painted a frame: proof their renderer started.
     ready: Rc<Cell<u32>>,
+    /// Each page's count of frames in which it applied an update
+    /// (requestAnimationFrame), reported every 500 ms.
+    painted: Rc<RefCell<Vec<u64>>>,
 }
 
 fn page(widgets: &[(i32, i32)]) -> String {
@@ -67,7 +70,10 @@ function u(d){for(const w of rows){for(let i=0;i<w.length;i++){const x=w[i],v=d[
  if(!v){if(x.k!=='x'){x.r.style.visibility='hidden';x.k='x'}continue}
  const k=v[4]===2?'r me':v[4]===1?'r a':v[4]===-1?'r b':'r';
  if(x.k!==k){x.r.className=k;x.r.style.visibility='';x.k=k}
- set(x.c[0],'P'+v[0]);set(x.c[1],'#'+v[1]);set(x.c[2],v[2]);set(x.c[3],v[3]);}}}
+ set(x.c[0],'P'+v[0]);set(x.c[1],'#'+v[1]);set(x.c[2],v[2]);set(x.c[3],v[3]);}}
+ if(!pend){pend=true;requestAnimationFrame(()=>{pend=false;painted++})}}
+let painted=0,pend=false;
+setInterval(()=>window.ipc.postMessage('p'+painted),500);
 requestAnimationFrame(()=>window.ipc.postMessage('ready'));
 </script></body></html>"#,
     );
@@ -78,12 +84,18 @@ impl Web {
     pub fn new(placements: &[Placement], layout: Layout) -> Result<Self> {
         let mut views = Vec::new();
         let ready = Rc::new(Cell::new(0));
+        let painted = Rc::new(RefCell::new(Vec::new()));
         let mut add = |x: i32, y: i32, w: i32, h: i32, widgets: &[(i32, i32)]| -> Result<()> {
             let parent = Parent(win::overlay_window(x, y, w, h)?);
-            let r = ready.clone();
+            let (r, p) = (ready.clone(), painted.clone());
+            let slot = views.len();
+            p.borrow_mut().push(0);
             let view = wry::WebViewBuilder::new()
                 .with_transparent(true)
-                .with_ipc_handler(move |_| r.set(r.get() + 1))
+                .with_ipc_handler(move |m| match m.body().strip_prefix('p') {
+                    Some(n) => p.borrow_mut()[slot] = n.parse().unwrap_or(0),
+                    None => r.set(r.get() + 1),
+                })
                 .with_html(page(widgets))
                 .build(&parent)
                 .map_err(|e| anyhow!("webview: {e}"))?;
@@ -117,6 +129,7 @@ impl Web {
             sent: 0,
             skipped: 0,
             ready,
+            painted,
         })
     }
 }
@@ -196,5 +209,11 @@ impl Renderer for Web {
     fn updates_per_widget(&self) -> u64 {
         // Every update goes to every widget.
         self.sent
+    }
+
+    fn shown(&self) -> u64 {
+        // The mean over pages: each page paints its own frames.
+        let p = self.painted.borrow();
+        p.iter().sum::<u64>() / p.len().max(1) as u64
     }
 }
