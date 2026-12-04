@@ -8,12 +8,15 @@ use windows::Win32::Foundation::{CloseHandle, FILETIME};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
+use windows::Win32::System::JobObjects::IsProcessInJob;
 use windows::Win32::System::ProcessStatus::{
     GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
 };
 use windows::Win32::System::Threading::{
-    GetCurrentProcessId, GetProcessTimes, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
+    GetCurrentProcessId, GetPriorityClass, GetProcessTimes, OpenProcess,
+    PROCESS_QUERY_LIMITED_INFORMATION,
 };
+use windows::core::BOOL;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Sample {
@@ -22,6 +25,10 @@ pub struct Sample {
     pub cpu_s: f64,
     pub private_mb: f64,
     pub working_set_mb: f64,
+    /// The highest priority class in the tree (`job::class_rank`).
+    pub top_rank: u8,
+    /// Processes in the tree outside this process's job (0 with no job).
+    pub outside_job: usize,
 }
 
 pub struct Meter {
@@ -32,6 +39,8 @@ pub struct Meter {
     pub peak_private_mb: f64,
     pub peak_working_set_mb: f64,
     pub peak_processes: usize,
+    pub peak_rank: u8,
+    pub peak_outside_job: usize,
 }
 
 pub struct Report {
@@ -54,6 +63,8 @@ impl Meter {
             peak_private_mb: s.private_mb,
             peak_working_set_mb: s.working_set_mb,
             peak_processes: s.processes,
+            peak_rank: s.top_rank,
+            peak_outside_job: s.outside_job,
         }
     }
 
@@ -74,7 +85,13 @@ impl Meter {
         self.peak_private_mb = self.peak_private_mb.max(s.private_mb);
         self.peak_working_set_mb = self.peak_working_set_mb.max(s.working_set_mb);
         self.peak_processes = self.peak_processes.max(s.processes);
-        Report { now: s, interval_pct, overall_pct }
+        self.peak_rank = self.peak_rank.max(s.top_rank);
+        self.peak_outside_job = self.peak_outside_job.max(s.outside_job);
+        Report {
+            now: s,
+            interval_pct,
+            overall_pct,
+        }
     }
 }
 
@@ -84,6 +101,7 @@ fn filetime_s(t: FILETIME) -> f64 {
 
 /// This process and its descendants.
 fn tree() -> Vec<u32> {
+    // SAFETY: no arguments; returns this process's id.
     let me = unsafe { GetCurrentProcessId() };
     let mut all = Vec::new();
     // SAFETY: plain Toolhelp enumeration; the entry is sized as the API requires.
@@ -135,15 +153,17 @@ pub fn sample() -> Sample {
                 cb: size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32,
                 ..Default::default()
             };
-            if GetProcessMemoryInfo(
-                h,
-                (&raw mut m).cast::<PROCESS_MEMORY_COUNTERS>(),
-                m.cb,
-            )
-            .is_ok()
+            if GetProcessMemoryInfo(h, (&raw mut m).cast::<PROCESS_MEMORY_COUNTERS>(), m.cb).is_ok()
             {
                 s.private_mb += m.PrivateUsage as f64 / 1048576.0;
                 s.working_set_mb += m.WorkingSetSize as f64 / 1048576.0;
+            }
+            s.top_rank = s.top_rank.max(crate::job::class_rank(GetPriorityClass(h)));
+            if let Some(job) = crate::job::handle() {
+                let mut inside = BOOL(0);
+                if IsProcessInJob(h, Some(job), &mut inside).is_ok() && !inside.as_bool() {
+                    s.outside_job += 1;
+                }
             }
             s.processes += 1;
             let _ = CloseHandle(h);
@@ -165,9 +185,14 @@ pub fn named_cpu_s(exe: &str) -> Option<f64> {
         };
         if Process32FirstW(snap, &mut e).is_ok() {
             loop {
-                let len = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
+                let len = e
+                    .szExeFile
+                    .iter()
+                    .position(|&c| c == 0)
+                    .unwrap_or(e.szExeFile.len());
                 if String::from_utf16_lossy(&e.szExeFile[..len]).eq_ignore_ascii_case(exe)
-                    && let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, e.th32ProcessID)
+                    && let Ok(h) =
+                        OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, e.th32ProcessID)
                 {
                     let (mut c, mut x, mut k, mut u) = Default::default();
                     if GetProcessTimes(h, &mut c, &mut x, &mut k, &mut u).is_ok() {

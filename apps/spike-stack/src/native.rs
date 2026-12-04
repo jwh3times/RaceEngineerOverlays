@@ -10,9 +10,9 @@ use windows::Win32::Graphics::Direct2D::Common::{
 };
 use windows::Win32::Graphics::Direct2D::{
     D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1_BITMAP_OPTIONS_TARGET, D2D1_BITMAP_PROPERTIES1,
-    D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_FACTORY_TYPE_SINGLE_THREADED,
-    D2D1_ROUNDED_RECT, D2D1CreateFactory, ID2D1Bitmap1, ID2D1DeviceContext, ID2D1Factory1,
-    ID2D1SolidColorBrush,
+    D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_DRAW_TEXT_OPTIONS_NONE,
+    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_ROUNDED_RECT, D2D1CreateFactory, ID2D1Bitmap1,
+    ID2D1DeviceContext, ID2D1Factory1, ID2D1SolidColorBrush,
 };
 use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
 use windows::Win32::Graphics::Direct3D11::{
@@ -23,8 +23,8 @@ use windows::Win32::Graphics::DirectComposition::{
 };
 use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
-    DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_MEASURING_MODE_NATURAL, DWRITE_TEXT_ALIGNMENT_TRAILING,
-    DWriteCreateFactory, IDWriteFactory, IDWriteFontCollection, IDWriteTextFormat, IDWriteTextLayout,
+    DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_TEXT_ALIGNMENT_TRAILING, DWriteCreateFactory,
+    IDWriteFactory, IDWriteFontCollection, IDWriteTextFormat, IDWriteTextLayout,
 };
 use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_ALPHA_MODE_PREMULTIPLIED, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC,
@@ -42,7 +42,12 @@ use crate::{Layout, Placement, Renderer, WIDGET_H, WIDGET_W, win};
 
 const COLS: usize = 4;
 /// Column x ranges: position, number, name, gap (right-aligned).
-const COL_X: [(f32, f32); COLS] = [(12.0, 60.0), (62.0, 116.0), (120.0, 290.0), (290.0, WIDGET_W as f32 - 12.0)];
+const COL_X: [(f32, f32); COLS] = [
+    (12.0, 60.0),
+    (62.0, 116.0),
+    (120.0, 290.0),
+    (290.0, WIDGET_W as f32 - 12.0),
+];
 
 /// One text cell: its string and the DirectWrite layout built for it, rebuilt
 /// only when the string changes.
@@ -112,7 +117,9 @@ impl Native {
             let dxgi: IDXGIDevice = device.cast()?;
             let factory: IDXGIFactory2 = CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0))?;
             let d2d: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
-            let ctx = d2d.CreateDevice(&dxgi)?.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
+            let ctx = d2d
+                .CreateDevice(&dxgi)?
+                .CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
             let dcomp: IDCompositionDevice = DCompositionCreateDevice(&dxgi)?;
 
             let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
@@ -133,12 +140,15 @@ impl Native {
             let brush = |c: D2D1_COLOR_F| ctx.CreateSolidColorBrush(&c, None);
 
             let mut widgets = Vec::new();
-            let mut new_widget = || -> Result<Widget> {
+            let new_widget = || -> Result<Widget> {
                 let desc = DXGI_SWAP_CHAIN_DESC1 {
                     Width: WIDGET_W as u32,
                     Height: WIDGET_H as u32,
                     Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                    SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                    SampleDesc: DXGI_SAMPLE_DESC {
+                        Count: 1,
+                        Quality: 0,
+                    },
                     BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
                     BufferCount: 2,
                     Scaling: DXGI_SCALING_STRETCH,
@@ -146,7 +156,8 @@ impl Native {
                     AlphaMode: DXGI_ALPHA_MODE_PREMULTIPLIED,
                     ..Default::default()
                 };
-                let swap = factory.CreateSwapChainForComposition(&device, &desc, None::<&IDXGIOutput>)?;
+                let swap =
+                    factory.CreateSwapChainForComposition(&device, &desc, None::<&IDXGIOutput>)?;
                 let surface: IDXGISurface = swap.GetBuffer(0)?;
                 let props = D2D1_BITMAP_PROPERTIES1 {
                     pixelFormat: D2D1_PIXEL_FORMAT {
@@ -189,7 +200,8 @@ impl Native {
                     mons.sort_by_key(|r| (r.left, r.top));
                     mons.dedup_by_key(|r| (r.left, r.top));
                     for m in mons {
-                        let hwnd = win::overlay_window(m.left, m.top, m.right - m.left, m.bottom - m.top)?;
+                        let hwnd =
+                            win::overlay_window(m.left, m.top, m.right - m.left, m.bottom - m.top)?;
                         let root = dcomp.CreateVisual()?;
                         for p in placements.iter().filter(|p| p.monitor == m) {
                             let wdg = new_widget()?;
@@ -219,7 +231,9 @@ impl Native {
                 left,
                 right,
                 dw,
-                content: (0..ROWS * COLS).map(|_| String::with_capacity(32)).collect(),
+                content: (0..ROWS * COLS)
+                    .map(|_| String::with_capacity(32))
+                    .collect(),
                 kinds: [0; ROWS],
                 count: 0,
                 wide: Vec::with_capacity(64),
@@ -287,9 +301,14 @@ impl Renderer for Native {
                 self.wide.clear();
                 self.wide.extend(cell.text.encode_utf16());
                 let (x0, x1) = COL_X[k % COLS];
-                let fmt = if k % COLS == 3 { &self.right } else { &self.left };
+                let fmt = if k % COLS == 3 {
+                    &self.right
+                } else {
+                    &self.left
+                };
                 // SAFETY: plain DirectWrite factory call.
-                cell.layout = Some(unsafe { self.dw.CreateTextLayout(&self.wide, fmt, x1 - x0, ROW_H)? });
+                cell.layout =
+                    Some(unsafe { self.dw.CreateTextLayout(&self.wide, fmt, x1 - x0, ROW_H)? });
                 self.layouts_built += 1;
             }
             w.kinds = self.kinds;
@@ -302,7 +321,12 @@ impl Renderer for Native {
                 self.ctx.BeginDraw();
                 self.ctx.Clear(Some(&rgba(0.0, 0.0, 0.0, 0.0)));
                 let bg = D2D1_ROUNDED_RECT {
-                    rect: D2D_RECT_F { left: 0.0, top: 0.0, right: WIDGET_W as f32, bottom: WIDGET_H as f32 },
+                    rect: D2D_RECT_F {
+                        left: 0.0,
+                        top: 0.0,
+                        right: WIDGET_W as f32,
+                        bottom: WIDGET_H as f32,
+                    },
                     radiusX: 8.0,
                     radiusY: 8.0,
                 };
@@ -310,7 +334,12 @@ impl Renderer for Native {
                 for n in 0..count {
                     let y = 8.0 + n as f32 * ROW_H;
                     if self.kinds[n] == 2 {
-                        let r = D2D_RECT_F { left: 4.0, top: y, right: WIDGET_W as f32 - 4.0, bottom: y + ROW_H };
+                        let r = D2D_RECT_F {
+                            left: 4.0,
+                            top: y,
+                            right: WIDGET_W as f32 - 4.0,
+                            bottom: y + ROW_H,
+                        };
                         self.ctx.FillRectangle(&r, &self.me);
                     }
                     let brush = match self.kinds[n] {
@@ -320,8 +349,16 @@ impl Renderer for Native {
                     };
                     for c in 0..COLS {
                         if let Some(layout) = &w.cells[n * COLS + c].layout {
-                            let origin = Vector2 { X: COL_X[c].0, Y: y + 4.0 };
-                            self.ctx.DrawTextLayout(origin, layout, brush, D2D1_DRAW_TEXT_OPTIONS_NONE);
+                            let origin = Vector2 {
+                                X: COL_X[c].0,
+                                Y: y + 4.0,
+                            };
+                            self.ctx.DrawTextLayout(
+                                origin,
+                                layout,
+                                brush,
+                                D2D1_DRAW_TEXT_OPTIONS_NONE,
+                            );
                         }
                     }
                 }
@@ -341,7 +378,15 @@ impl Renderer for Native {
         let d = self.draws.max(1) as f64;
         format!(
             "layouts built {}, widget frames skipped (unchanged) {}, widget draws {}, mean EndDraw {:.0} us, mean Present {:.0} us",
-            self.layouts_built, self.frames_skipped, self.draws, 1e6 * self.end_draw_s / d, 1e6 * self.present_s / d
+            self.layouts_built,
+            self.frames_skipped,
+            self.draws,
+            1e6 * self.end_draw_s / d,
+            1e6 * self.present_s / d
         )
+    }
+
+    fn updates_per_widget(&self) -> u64 {
+        self.draws / self.widgets.len().max(1) as u64
     }
 }

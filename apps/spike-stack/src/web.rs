@@ -2,8 +2,10 @@
 //! click-through windows as the native stack. Each snapshot is pushed as one
 //! `evaluate_script` call per WebView; the page updates only changed cells.
 
+use std::cell::Cell;
 use std::fmt::Write as _;
 use std::num::NonZeroIsize;
+use std::rc::Rc;
 
 use anyhow::{Result, anyhow};
 use raw_window_handle::{
@@ -18,7 +20,9 @@ struct Parent(HWND);
 
 impl HasWindowHandle for Parent {
     fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
-        let h = Win32WindowHandle::new(NonZeroIsize::new(self.0.0 as isize).ok_or(HandleError::Unavailable)?);
+        let h = Win32WindowHandle::new(
+            NonZeroIsize::new(self.0.0 as isize).ok_or(HandleError::Unavailable)?,
+        );
         // SAFETY: the window lives as long as `self`.
         Ok(unsafe { WindowHandle::borrow_raw(RawWindowHandle::Win32(h)) })
     }
@@ -30,6 +34,8 @@ pub struct Web {
     last: String,
     sent: u64,
     skipped: u64,
+    /// Pages whose script ran and painted a frame: proof their renderer started.
+    ready: Rc<Cell<u32>>,
 }
 
 fn page(widgets: &[(i32, i32)]) -> String {
@@ -44,7 +50,10 @@ html,body{margin:0;background:transparent;overflow:hidden;font:600 17px "Segoe U
 </style></head><body>"#,
     );
     for (x, y) in widgets {
-        let _ = write!(html, r#"<div class="w" style="left:{x}px;top:{y}px;width:{WIDGET_W}px;height:{WIDGET_H}px">"#);
+        let _ = write!(
+            html,
+            r#"<div class="w" style="left:{x}px;top:{y}px;width:{WIDGET_W}px;height:{WIDGET_H}px">"#
+        );
         for _ in 0..ROWS {
             html.push_str(r#"<div class="r"><span class="p"></span><span class="n"></span><span class="d"></span><span class="g"></span></div>"#);
         }
@@ -59,6 +68,7 @@ function u(d){for(const w of rows){for(let i=0;i<w.length;i++){const x=w[i],v=d[
  const k=v[4]===2?'r me':v[4]===1?'r a':v[4]===-1?'r b':'r';
  if(x.k!==k){x.r.className=k;x.r.style.visibility='';x.k=k}
  set(x.c[0],'P'+v[0]);set(x.c[1],'#'+v[1]);set(x.c[2],v[2]);set(x.c[3],v[3]);}}}
+requestAnimationFrame(()=>window.ipc.postMessage('ready'));
 </script></body></html>"#,
     );
     html
@@ -67,10 +77,13 @@ function u(d){for(const w of rows){for(let i=0;i<w.length;i++){const x=w[i],v=d[
 impl Web {
     pub fn new(placements: &[Placement], layout: Layout) -> Result<Self> {
         let mut views = Vec::new();
+        let ready = Rc::new(Cell::new(0));
         let mut add = |x: i32, y: i32, w: i32, h: i32, widgets: &[(i32, i32)]| -> Result<()> {
             let parent = Parent(win::overlay_window(x, y, w, h)?);
+            let r = ready.clone();
             let view = wry::WebViewBuilder::new()
                 .with_transparent(true)
+                .with_ipc_handler(move |_| r.set(r.get() + 1))
                 .with_html(page(widgets))
                 .build(&parent)
                 .map_err(|e| anyhow!("webview: {e}"))?;
@@ -97,7 +110,14 @@ impl Web {
                 }
             }
         }
-        Ok(Self { views, js: String::with_capacity(1024), last: String::with_capacity(1024), sent: 0, skipped: 0 })
+        Ok(Self {
+            views,
+            js: String::with_capacity(1024),
+            last: String::with_capacity(1024),
+            sent: 0,
+            skipped: 0,
+            ready,
+        })
     }
 }
 
@@ -118,6 +138,11 @@ fn push_json_str(out: &mut String, s: &str) {
 
 impl Renderer for Web {
     fn draw(&mut self, snap: &Snap, names: bool) -> Result<()> {
+        // A page that has not loaded yet rejects scripts (ERROR_INVALID_STATE):
+        // send nothing until every page has said it is ready.
+        if (self.ready.get() as usize) < self.views.len() {
+            return Ok(());
+        }
         let session = snap.session.as_deref();
         let js = &mut self.js;
         js.clear();
@@ -151,12 +176,25 @@ impl Renderer for Web {
         self.last.clone_from(js);
         self.sent += 1;
         for (view, _) in &self.views {
-            view.evaluate_script(js).map_err(|e| anyhow!("evaluate_script: {e}"))?;
+            view.evaluate_script(js)
+                .map_err(|e| anyhow!("evaluate_script: {e}"))?;
         }
         Ok(())
     }
 
     fn stats(&self) -> String {
-        format!("updates sent {} (to {} WebViews each), skipped (unchanged) {}", self.sent, self.views.len(), self.skipped)
+        format!(
+            "updates sent {} (to {} WebViews each), skipped (unchanged) {}, pages ready {} of {}",
+            self.sent,
+            self.views.len(),
+            self.skipped,
+            self.ready.get(),
+            self.views.len()
+        )
+    }
+
+    fn updates_per_widget(&self) -> u64 {
+        // Every update goes to every widget.
+        self.sent
     }
 }

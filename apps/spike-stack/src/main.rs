@@ -13,6 +13,7 @@
 #[path = "../../reo-cli/src/irdt.rs"]
 #[allow(dead_code)]
 mod irdt;
+mod job;
 mod meter;
 mod native;
 mod relative;
@@ -68,9 +69,17 @@ struct Args {
     stack: Stack,
     #[arg(long, value_enum, default_value_t = Layout::PerWidget)]
     layout: Layout,
-    /// Copies of the Relative, spread across the monitors.
-    #[arg(long, default_value_t = 6)]
+    /// Copies of the Relative, spread across the monitors (13: the 1.0 widget count).
+    #[arg(long, default_value_t = 13)]
     widgets: usize,
+    /// Change every widget's text on every tick: a stand-in for the 1.0 widgets
+    /// that redraw at the sim's rate (Inputs, Delta, Radar, Track map).
+    #[arg(long)]
+    churn: bool,
+    /// For `--stack webview`: skip the job object that holds WebView2's processes
+    /// at below normal, to see what they do on their own.
+    #[arg(long)]
+    no_job: bool,
     /// Replay an irDashies `.irdt` tape instead of the live sim (loops).
     #[arg(long)]
     irdt: Option<PathBuf>,
@@ -102,6 +111,9 @@ pub trait Renderer {
     fn stats(&self) -> String {
         String::new()
     }
+    /// How many times each widget's content changed and was redrawn. A low count
+    /// means the run measured idle overlays, not updating ones.
+    fn updates_per_widget(&self) -> u64;
 }
 
 /// CPU seconds (kernel + user) the calling thread has used.
@@ -124,6 +136,9 @@ struct Shared {
     done: AtomicBool,
     /// The feed thread's CPU seconds so far, as f64 bits.
     feed_cpu: AtomicU64,
+    /// Snapshots published, and how many of them had no Relative rows (no player car).
+    ticks: AtomicU64,
+    empty_ticks: AtomicU64,
 }
 
 fn main() -> Result<()> {
@@ -138,11 +153,18 @@ fn main() -> Result<()> {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
         CreateEventW(None, false, false, None)?
     };
+    // Before WebView2 starts, so its processes are born inside the job.
+    let jobbed = args.stack == Stack::Webview && !args.normal_priority && !args.no_job;
+    if jobbed {
+        job::clamp_below_normal()?;
+    }
     let shared = Arc::new(Shared {
         snap: Mutex::new(Snap::default()),
         event: event.0 as isize,
         done: AtomicBool::new(false),
         feed_cpu: AtomicU64::new(0),
+        ticks: AtomicU64::new(0),
+        empty_ticks: AtomicU64::new(0),
     });
 
     let monitors = win::monitors();
@@ -161,10 +183,10 @@ fn main() -> Result<()> {
     let feed = {
         let shared = shared.clone();
         let irdt = args.irdt.clone();
-        let (speed, skip) = (args.speed, args.skip);
+        let (speed, skip, churn) = (args.speed, args.skip, args.churn);
         std::thread::Builder::new()
             .name("feed".into())
-            .spawn(move || run_feed(irdt, speed, skip, &shared))?
+            .spawn(move || run_feed(irdt, speed, skip, churn, &shared))?
     };
 
     let mut renderer: Option<Box<dyn Renderer>> = match args.stack {
@@ -174,12 +196,18 @@ fn main() -> Result<()> {
     };
 
     println!(
-        "stack={:?} layout={:?} widgets={} monitors={} priority={}",
+        "stack={:?} layout={:?} widgets={} monitors={} priority={} job={} workload={}",
         args.stack,
         args.layout,
         args.widgets,
         monitors.len(),
-        if args.normal_priority { "normal" } else { "below-normal" }
+        if args.normal_priority {
+            "normal"
+        } else {
+            "below-normal"
+        },
+        if jobbed { "below-normal clamp" } else { "none" },
+        if args.churn { "churn" } else { "natural" }
     );
 
     let warmup = Duration::from_secs(5);
@@ -250,26 +278,59 @@ fn main() -> Result<()> {
     let r = meter.report();
     let secs = args.seconds as f64;
     let render_pct = 100.0 * (thread_cpu_s() - render_cpu0) / secs;
-    let feed_pct = 100.0 * (f64::from_bits(shared.feed_cpu.load(Ordering::Relaxed)) - feed_cpu0) / secs;
+    let feed_pct =
+        100.0 * (f64::from_bits(shared.feed_cpu.load(Ordering::Relaxed)) - feed_cpu0) / secs;
     let dwm_pct = match (dwm_cpu0, meter::named_cpu_s("dwm.exe")) {
         (Some(a), Some(b)) => format!("{:.2}%", 100.0 * (b - a) / secs),
         _ => "n/a".into(),
     };
     shared.done.store(true, Ordering::Relaxed);
-    println!("RESULT stack={:?} layout={:?} widgets={}", args.stack, args.layout, args.widgets);
-    println!("  cpu (whole tree)  {:.2}% of one core over {} s", r.overall_pct, args.seconds);
+    println!(
+        "RESULT stack={:?} layout={:?} widgets={}",
+        args.stack, args.layout, args.widgets
+    );
+    println!(
+        "  cpu (whole tree)  {:.2}% of one core over {} s",
+        r.overall_pct, args.seconds
+    );
     println!(
         "  memory            private {:.1} MB (peak {:.1}), working set {:.1} MB (peak {:.1}), {} processes",
-        r.now.private_mb, meter.peak_private_mb, r.now.working_set_mb, meter.peak_working_set_mb, meter.peak_processes
+        r.now.private_mb,
+        meter.peak_private_mb,
+        r.now.working_set_mb,
+        meter.peak_working_set_mb,
+        meter.peak_processes
     );
-    println!("  frames drawn      {} ({:.1}/s)", draw_us.len(), draw_us.len() as f64 / args.seconds as f64);
+    println!(
+        "  frames drawn      {} ({:.1}/s)",
+        draw_us.len(),
+        draw_us.len() as f64 / args.seconds as f64
+    );
     print_dist("  render cpu/frame ", &mut draw_us);
     print_dist("  tick->drawn      ", &mut fresh_us);
-    println!("  threads           render {render_pct:.2}%, feed {feed_pct:.2}%, rest of tree {:.2}% (of one core)", r.overall_pct - render_pct - feed_pct);
+    println!(
+        "  threads           render {render_pct:.2}%, feed {feed_pct:.2}%, rest of tree {:.2}% (of one core)",
+        r.overall_pct - render_pct - feed_pct
+    );
     println!("  dwm.exe           {dwm_pct} of one core (whole desktop, not only us)");
     if let Some(r) = renderer.as_ref() {
         println!("  renderer          {}", r.stats());
+        println!("  updates/widget    {}", r.updates_per_widget());
     }
+    println!(
+        "  priority          highest class in tree {}, processes outside the job {}",
+        job::rank_name(meter.peak_rank),
+        if jobbed {
+            meter.peak_outside_job.to_string()
+        } else {
+            "n/a (no job)".into()
+        }
+    );
+    println!(
+        "  feed              ticks {}, with no Relative rows {}",
+        shared.ticks.load(Ordering::Relaxed),
+        shared.empty_ticks.load(Ordering::Relaxed)
+    );
     drop(renderer.take());
     let _ = feed.join();
     Ok(())
@@ -299,23 +360,33 @@ fn tape_source(mem: SharedBuffer) -> IRacingSource<SharedBuffer> {
     })
 }
 
-fn run_feed(irdt: Option<PathBuf>, speed: f64, skip: f64, shared: &Shared) {
+fn run_feed(irdt: Option<PathBuf>, speed: f64, skip: f64, churn: bool, shared: &Shared) {
     let mut t = Telemetry::default();
     let mut snap = Snap::default();
     let mut scratch = Vec::with_capacity(64);
-    let publish = |t: &Telemetry, src: &dyn TelemetrySource, snap: &mut Snap, scratch: &mut Vec<_>| {
-        let session = src.session();
-        relative::compute(t, session.as_deref(), snap, scratch);
-        snap.session = session;
-        snap.seq += 1;
-        snap.published = Instant::now();
-        shared.feed_cpu.store(thread_cpu_s().to_bits(), Ordering::Relaxed);
-        shared.snap.lock().unwrap().clone_from(snap);
-        // SAFETY: our own event handle, alive for the process.
-        unsafe {
-            let _ = SetEvent(HANDLE(shared.event as *mut _));
-        }
-    };
+    let publish =
+        |t: &Telemetry, src: &dyn TelemetrySource, snap: &mut Snap, scratch: &mut Vec<_>| {
+            let session = src.session();
+            relative::compute(t, session.as_deref(), snap, scratch);
+            shared.ticks.fetch_add(1, Ordering::Relaxed);
+            if snap.count == 0 {
+                shared.empty_ticks.fetch_add(1, Ordering::Relaxed);
+            }
+            if churn {
+                relative::churn(snap, snap.seq);
+            }
+            snap.session = session;
+            snap.seq += 1;
+            snap.published = Instant::now();
+            shared
+                .feed_cpu
+                .store(thread_cpu_s().to_bits(), Ordering::Relaxed);
+            shared.snap.lock().unwrap().clone_from(snap);
+            // SAFETY: our own event handle, alive for the process.
+            unsafe {
+                let _ = SetEvent(HANDLE(shared.event as *mut _));
+            }
+        };
 
     match irdt {
         None => {

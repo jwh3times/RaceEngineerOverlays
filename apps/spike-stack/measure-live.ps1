@@ -2,26 +2,40 @@
 #
 # Run from an ELEVATED PowerShell (PresentMon needs admin for ETW), from the repository root,
 # with iRacing in a session in borderless-windowed mode (overlays don't show over exclusive
-# fullscreen) and the car on track (an AI race or a replay playing at 1x).
+# fullscreen) and the car moving on track among other cars (an AI race), so the Relative changes.
 #
 #   pwsh -ExecutionPolicy Bypass -File apps/spike-stack/measure-live.ps1 -PresentMon C:\path\PresentMon-2.x-x64.exe
+#   pwsh -ExecutionPolicy Bypass -File apps/spike-stack/measure-live.ps1 -PresentMon C:\path\PresentMon-2.x-x64.exe -Churn
+#
+# Without -Churn the widgets show the real Relative (the natural workload). With -Churn every
+# widget's text changes on every 60 Hz tick, a stand-in for the 1.0 widgets that redraw at the
+# sim's rate. WebView2 runs inside a job object that holds its processes at below normal; the
+# spike reports whether that held.
 #
 # Each configuration runs the spike for 70 s while PresentMon records the sim for 60 s of it.
-# Baselines (no spike at all) open and close the run, to show drift. Results land in
-# %USERPROFILE%\reo-spike-results\<timestamp>\, outside the repository. They hold frame times and
-# the spike's own numbers, no driver names (the spike shows "Driver <number>" unless --names).
+# Baselines (no spike at all) open and close the run, to show drift. A configuration whose widgets
+# changed fewer than -MinUpdates times measured idle overlays, so the run stops there. Results land
+# in %USERPROFILE%\reo-spike-results\<timestamp>-<workload>\, outside the repository. They hold
+# frame times and the spike's own numbers, no driver names (the spike shows "Driver <number>").
 
 param(
     [Parameter(Mandatory)] [string] $PresentMon,
     [string] $Sim = "iRacingSim64DX11.exe",
-    [int] $Widgets = 9,
-    [int] $Seconds = 60
+    [int] $Widgets = 13,
+    [int] $Seconds = 60,
+    [switch] $Churn,
+    [int] $MinUpdates = 100
 )
 $ErrorActionPreference = "Stop"
 $spike = Join-Path $PSScriptRoot "..\..\target\release\spike-stack.exe"
 if (-not (Test-Path $spike)) { throw "build it first: cargo build --release -p spike-stack" }
 if (-not (Get-Process ($Sim -replace '\.exe$','') -ErrorAction SilentlyContinue)) { throw "$Sim is not running" }
-$out = Join-Path $env:USERPROFILE ("reo-spike-results\" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+if (-not (Test-Path $PresentMon)) { throw "PresentMon not found at $PresentMon" }
+$admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+    [Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $admin) { throw "run from an elevated PowerShell: PresentMon needs admin for ETW" }
+$workload = if ($Churn) { "churn" } else { "natural" }
+$out = Join-Path $env:USERPROFILE ("reo-spike-results\" + (Get-Date -Format "yyyyMMdd-HHmmss") + "-$workload")
 New-Item -ItemType Directory -Force $out | Out-Null
 
 $configs = @(
@@ -35,17 +49,32 @@ $configs = @(
 )
 
 foreach ($c in $configs) {
-    Write-Host "== $($c.name)"
+    Write-Host "== $($c.name) ($workload)"
     $proc = $null
+    $txt = Join-Path $out "$($c.name).txt"
     if ($c.args) {
         $a = $c.args + @("--widgets", "$Widgets", "--seconds", "$($Seconds + 5)")
+        if ($Churn) { $a += "--churn" }
         $proc = Start-Process -FilePath $spike -ArgumentList $a -PassThru -NoNewWindow `
-            -RedirectStandardOutput (Join-Path $out "$($c.name).txt") -RedirectStandardError (Join-Path $out "$($c.name).err")
+            -RedirectStandardOutput $txt -RedirectStandardError (Join-Path $out "$($c.name).err")
+        $null = $proc.Handle   # cache the handle now, or ExitCode reads empty after exit
         Start-Sleep -Seconds 8   # 5 s spike warm-up, plus WebView2 start-up
     }
-    & $PresentMon --process_name $Sim --output_file (Join-Path $out "$($c.name).csv") `
+    $csv = Join-Path $out "$($c.name).csv"
+    & $PresentMon --process_name $Sim --output_file $csv `
         --timed $Seconds --terminate_after_timed --stop_existing_session --no_console_stats | Out-Null
+    $pmExit = $LASTEXITCODE
     if ($proc) { $proc.WaitForExit() }
+    # Stop on the first failure rather than spend the remaining configurations producing nothing.
+    if ($pmExit -ne 0 -or -not (Test-Path $csv)) { throw "PresentMon failed on $($c.name) (exit $pmExit, csv present: $(Test-Path $csv))" }
+    if ($proc) {
+        if ($proc.ExitCode -ne 0) { throw "the spike failed on $($c.name) (exit $($proc.ExitCode)); see $($c.name).err" }
+        $m = Select-String -Path $txt -Pattern 'updates/widget\s+(\d+)'
+        $updates = if ($m) { [int]$m.Matches[0].Groups[1].Value } else { 0 }
+        if ($updates -lt $MinUpdates) {
+            throw "$($c.name): each widget changed only $updates times (need $MinUpdates), so this measured idle overlays. Is the car moving among other cars? Results so far: $out"
+        }
+    }
     Start-Sleep -Seconds 3
 }
 Write-Host "done: $out"

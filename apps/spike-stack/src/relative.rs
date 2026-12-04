@@ -43,7 +43,12 @@ impl Default for Snap {
 }
 
 /// Fills `out` from one tick. `scratch` is reused so the tick allocates nothing.
-pub fn compute(t: &Telemetry, session: Option<&SessionInfo>, out: &mut Snap, scratch: &mut Vec<(f32, Row)>) {
+pub fn compute(
+    t: &Telemetry,
+    session: Option<&SessionInfo>,
+    out: &mut Snap,
+    scratch: &mut Vec<(f32, Row)>,
+) {
     out.count = 0;
     let Some(me) = t.player_car() else { return };
     let Some(my_est) = me.est_time else { return };
@@ -68,7 +73,13 @@ pub fn compute(t: &Telemetry, session: Option<&SessionInfo>, out: &mut Snap, scr
             d += lap_time;
         }
         let road = c.lap as f32 + c.lap_dist_pct - my_dist;
-        let lap_diff = if road > 0.5 { 1 } else if road < -0.5 { -1 } else { 0 };
+        let lap_diff = if road > 0.5 {
+            1
+        } else if road < -0.5 {
+            -1
+        } else {
+            0
+        };
         scratch.push((
             d,
             Row {
@@ -83,7 +94,10 @@ pub fn compute(t: &Telemetry, session: Option<&SessionInfo>, out: &mut Snap, scr
     scratch.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
 
     // Ahead: the AHEAD smallest positive gaps, farthest first.
-    let first_behind = scratch.iter().position(|(d, _)| *d <= 0.0).unwrap_or(scratch.len());
+    let first_behind = scratch
+        .iter()
+        .position(|(d, _)| *d <= 0.0)
+        .unwrap_or(scratch.len());
     let ahead_from = first_behind.saturating_sub(AHEAD);
     for (_, r) in &scratch[ahead_from..first_behind] {
         out.rows[out.count] = *r;
@@ -100,5 +114,28 @@ pub fn compute(t: &Telemetry, session: Option<&SessionInfo>, out: &mut Snap, scr
     for (_, r) in scratch[first_behind..].iter().take(BEHIND) {
         out.rows[out.count] = *r;
         out.count += 1;
+    }
+}
+
+/// The `--churn` workload: makes every row's text change on every tick, as a
+/// widget that redraws at the sim's rate would. With fewer than `ROWS` real rows
+/// (no player car, or too few cars) it shows stand-in cars instead.
+pub fn churn(out: &mut Snap, tick: u64) {
+    if out.count < ROWS {
+        for (i, row) in out.rows.iter_mut().enumerate() {
+            *row = Row {
+                car_idx: u16::MAX - i as u16,
+                position: i as u16 + 1,
+                gap: (AHEAD as f32 - i as f32) * 1.5,
+                is_player: i == AHEAD,
+                lap_diff: 0,
+            };
+        }
+        out.count = ROWS;
+    }
+    // 0.1 s a tick: the gap's one-decimal text differs from the last tick's.
+    let step = (tick % 100) as f32 * 0.1;
+    for row in out.rows[..out.count].iter_mut().filter(|r| !r.is_player) {
+        row.gap = row.gap.trunc() + if row.gap >= 0.0 { step } else { -step };
     }
 }
