@@ -161,6 +161,41 @@ both stacks, a baseline before every configuration, and the off-track stop.
   reports it is ready. One surface per monitor nearly keeps up on both stacks (50–58 frames a
   second); one window per widget falls to about 17 on both.
 
+## Live runs on the second harness (2026-12-04 evening)
+
+Two natural runs and two churn runs against live iRacing, 13 widgets, at `263b198`, each
+configuration between its own baselines (baselines 9.64–10.75 ms, about 93–103 fps). Every
+configuration met the update floor and the car stayed on track throughout. The natural Relative
+changed 26–36 times a second in these sessions, close to churn.
+
+Frame time is the mean difference from the baselines either side; every configuration was above both.
+
+| Configuration | Natural 1 | Natural 2 | Churn 1 | Churn 2 |
+|---|---|---|---|---|
+| Native, surface per monitor: ms, CPU %, private MB | +0.36, 20, 121 | +0.18, 17, 120 | +0.63, 51, 122 | +0.53, 50, 123 |
+| WebView2, surface per monitor | +0.44, 48, 535 | +0.39, 39, 531 | +0.75, 93, 748 | +0.84, 89, 741 |
+| Native, window per widget | +0.89, 79, 122 | +1.17, 20, 121 | +1.22, 99, 123 | +2.15, 59, 124 |
+| WebView2, window per widget | +1.15, 112, 667 | +1.10, 108, 645 | +1.14, 124, 805 | +1.20, 120, 819 |
+| Native, per widget, normal priority | +0.98, 94, 121 | +1.13, 88, 122 | +2.19, 59, 123 | +1.24, 100, 122 |
+
+- **Surface per monitor beats window per widget on both stacks**, by about 0.4–1.6 ms of the sim's
+  frame time and usually half or less of the CPU. Under churn both per-monitor layouts drew every tick (60
+  shown frames a second); WebView2 per widget showed 25 per page.
+- **Native per monitor beats WebView2 per monitor in every run**: 0.08–0.31 ms less frame time (p99
+  too), 42–57 % of the CPU, and 120–123 MB private against 531–748 MB. Neither meets the 10 %
+  CPU target at this traffic.
+- **Native's CPU is mostly `Present`.** Under churn the render thread used 43 % of a core, of which
+  about 36 points were `Present` (about 1.3 ms each, 4 surfaces at 60 a second, spinning while the
+  sim loads the GPU); `EndDraw` was about 140 µs.
+- **Native per widget is unstable under churn**: it either keeps up with 780 presents a second and
+  costs the sim about 2.2 ms (59 % CPU), or falls behind to 26 shown frames a second, up to 66 ms
+  late, at 99–100 % CPU. Normal priority showed both states too.
+- **Most overlay frames never reach the screen on three of the four monitors, on both stacks.** Per
+  swap chain under churn, the overlay on one monitor displayed 58–59 of its 60 presents a second
+  (display changes as close as 6 ms apart, a 165 Hz refresh); on the others 4–37. The sim's GPU
+  was busy for about 97 % of each frame, which points at DWM composition for the other monitors
+  being starved; unconfirmed.
+
 ## A bug found on the way
 
 The first per-monitor runs looked two to three times dearer than per-widget. They actually built a
