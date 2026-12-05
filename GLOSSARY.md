@@ -137,7 +137,8 @@ _Avoid_: preset
 
 **Performance budget**:
 The firm limits on what reo may cost the sim and the machine while racing: the sim's frame time,
-CPU, memory, frames never shown and process priority. A release that breaks one isn't promoted.
+CPU, memory, frames never shown and process priority. A release that breaks one isn't promoted
+unless the breach is waived in its release notes.
 _Avoid_: target (for a firm limit), perf goals
 
 **Reference workload**:
