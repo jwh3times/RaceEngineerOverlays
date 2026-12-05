@@ -159,3 +159,18 @@ _Avoid_: control, idle run
 A widget that redraws at the sim's rate instead of only when its data changes: Inputs, Delta,
 Radar and Track map.
 _Avoid_: live widget, realtime widget
+
+### Releases
+
+**Promoted release**:
+A release the maintainer marks as full, so the updater offers it to users.
+_Avoid_: stable, production
+
+**Alpha**:
+reo's first public stage, unsigned, which ends once a driver can install, update and race with
+Relative and Standings.
+_Avoid_: preview, early access
+
+**Beta**:
+The unsigned public stage after alpha, which adds the remaining widgets in order up to 1.0.
+_Avoid_: release candidate, early access
