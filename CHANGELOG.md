@@ -15,6 +15,13 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.17] - 2026-12-04
+
+### Changed
+
+- The glossary defines Manufacturer, Emblem and Emblem pack, the terms for how Standings shows
+  which car each driver is in.
+
 ## [0.1.16] - 2026-12-04
 
 ### Changed
