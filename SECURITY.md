@@ -12,7 +12,7 @@ repository's **Security** tab, not in public issues.
   sizes) before using it, drops variables whose offsets would overrun a row, and re-checks the
   tick count after each copy.
 - **Session text is untrusted input.** Driver and team names in iRacing's session YAML are
-  chosen by other players. They are decoded as Windows-1252 and quoted before parsing, and are
+  chosen by other drivers. They are decoded as Windows-1252 and quoted before parsing, and are
   only ever displayed, never executed or used as paths.
 - **Recordings are private.** `.irdt` and `.lmudt` tapes carry driver names and customer IDs;
   `.gitignore` keeps them out of the repository, and they are never attached to issues.
