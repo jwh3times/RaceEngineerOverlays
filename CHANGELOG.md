@@ -15,6 +15,12 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.18] - 2026-12-04
+
+### Changed
+
+- build(deps): Bump `windows` from `0.62.2` to `0.101.0` in the windows-crates group (#43)
+
 ## [0.1.17] - 2026-12-04
 
 ### Changed
