@@ -35,6 +35,19 @@ A car's most recent laps set one by one against the driver's own most recent lap
 was faster.
 _Avoid_: lap delta (delta is the Delta widget's term)
 
+### Cars
+
+**Manufacturer**:
+The company that builds a car, shown by its emblem or a short abbreviation.
+_Avoid_: make, marque, brand
+
+**Emblem**:
+A manufacturer's logo image.
+_Avoid_: logo, badge, car brand
+
+**Emblem pack**:
+The set of emblems reo installs alongside the app, kept apart from its source code.
+
 ### Widgets
 
 **Widget**:
@@ -49,7 +62,7 @@ _Avoid_: using it for a single widget
 **Standings**:
 The field in race order, or best-lap order in practice and qualifying, grouped by class in a
 multiclass race. Each car has a row showing the columns the driver chooses, such as its
-manufacturer emblem, gap and interval, last and best lap, lap comparison, stint, tyre compound and
+manufacturer, gap and interval, last and best lap, lap comparison, stint, tyre compound and
 positions gained or lost since the start.
 _Avoid_: leaderboard, timing tower
 
