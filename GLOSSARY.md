@@ -37,6 +37,10 @@ _Avoid_: lap delta (delta is the Delta widget's term)
 
 ### Cars
 
+**Driver**:
+The person racing with reo, in their own car. Everyone else on track is another driver.
+_Avoid_: player, user
+
 **Manufacturer**:
 The company that builds a car, shown by its emblem or a short abbreviation.
 _Avoid_: make, marque, brand
@@ -84,7 +88,8 @@ A marker at the edge of the screen while a car is alongside the driver.
 _Avoid_: spotter (the sim's spotter is a voice), radar
 
 **Weather**:
-Track and air temperature, track wetness, wind and the forecast.
+Track and air temperature, track wetness, rain and wind, and whether conditions are changing.
+_Avoid_: forecast (no sim gives reo one)
 
 **Flag**:
 The flag currently shown to the driver, displayed prominently.
