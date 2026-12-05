@@ -18,12 +18,35 @@ _Avoid_: replay (iRacing's own replay is a different thing), log, dump
 ### Race timing
 
 **Gap**:
-The time a car is behind the leader of its own class.
+The time a car is behind the leader of its own class. In practice and qualifying, how much slower
+its best lap is than the fastest lap in its class.
 _Avoid_: delta (that is the Delta widget's term), behind
 
 **Interval**:
-The time a car is behind the car directly ahead of it in its own class.
+The time a car is behind the car directly ahead of it in its own class. In practice and
+qualifying, how much slower its best lap is than that car's.
 _Avoid_: gap (for the car ahead), split
+
+**Stint**:
+The laps a car has run since it last left pit road, or since the start if it has not pitted.
+
+**Lap comparison**:
+A car's most recent laps set one by one against the driver's own most recent laps, showing which
+was faster.
+_Avoid_: lap delta (delta is the Delta widget's term)
+
+### Cars
+
+**Manufacturer**:
+The company that builds a car, shown by its emblem or a short abbreviation.
+_Avoid_: make, marque, brand
+
+**Emblem**:
+A manufacturer's logo image.
+_Avoid_: logo, badge, car brand
+
+**Emblem pack**:
+The set of emblems reo installs alongside the app, kept apart from its source code.
 
 ### Widgets
 
@@ -37,9 +60,10 @@ What reo is as a whole: the set of widgets drawn on top of the sim while racing.
 _Avoid_: using it for a single widget
 
 **Standings**:
-The whole field in race order, grouped by class in a multiclass race, with each car's
-manufacturer emblem, gap and interval, last and best lap, recent laps compared with the driver's
-own, stint length, tyre compound and positions gained or lost since the start.
+The field in race order, or best-lap order in practice and qualifying, grouped by class in a
+multiclass race. Each car has a row showing the columns the driver chooses, such as its
+manufacturer, gap and interval, last and best lap, lap comparison, stint, tyre compound and
+positions gained or lost since the start.
 _Avoid_: leaderboard, timing tower
 
 **Relative**:

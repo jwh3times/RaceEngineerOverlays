@@ -15,6 +15,21 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.17] - 2026-12-04
+
+### Changed
+
+- The glossary defines Manufacturer, Emblem and Emblem pack, the terms for how Standings shows
+  which car each driver is in.
+
+## [0.1.16] - 2026-12-04
+
+### Changed
+
+- The glossary describes the 1.0 Standings: in best-lap order in practice and qualifying, with the
+  columns the driver chooses. Gap and Interval say what they mean outside a race, and Stint and
+  Lap comparison are new terms.
+
 ## [0.1.15] - 2026-11-30
 
 ### Changed
