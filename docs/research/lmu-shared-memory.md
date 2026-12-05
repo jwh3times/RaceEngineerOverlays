@@ -183,8 +183,9 @@ The paths in use, with what they give an overlay [S9 `src/app/lmu/rest/tasks.ts`
 
 Cost note: irDashies hashes each body, skips parsing when it hasn't changed, and backs off to 5 s.
 It polls `/rest/watch/standings` only every 10 s, because parsing it costs real CPU [S9]. That
-matters for the budget: under 10% of a core. *(Corrected 2026-12-04: the budget decided in
-[#44](https://github.com/jwh3times/RaceEngineerOverlays/issues/44) is at most 75 % of one core.)*
+matters for the budget: under 10% of a core. *(Corrected 2026-12-04: the performance budget's
+CPU limit, decided in [#44](https://github.com/jwh3times/RaceEngineerOverlays/issues/44), is at
+most 75 % of one core for the whole process tree.)*
 
 ### 3. The UI WebSocket (`127.0.0.1:6398/websocket/ui`)
 
