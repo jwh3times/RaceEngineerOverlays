@@ -132,3 +132,24 @@ _Avoid_: skin, style
 **Profile**:
 The layout and theme used for one sim.
 _Avoid_: preset
+
+### Performance
+
+**Performance budget**:
+The firm limits on what reo may cost the sim and the machine while racing: the sim's frame time,
+CPU, memory, frames never shown and process priority. A release that breaks one isn't promoted.
+_Avoid_: target (for a firm limit), perf goals
+
+**Reference workload**:
+What the performance budget is measured on: every widget, one of each, placed as the driver races,
+in a live race with natural traffic.
+_Avoid_: benchmark, test load
+
+**Baseline**:
+The sim measured with reo not running, in the same session as the run it is compared with.
+_Avoid_: control, idle run
+
+**Fast widget**:
+A widget that redraws at the sim's rate instead of only when its data changes: Inputs, Delta,
+Radar and Track map.
+_Avoid_: live widget, realtime widget
