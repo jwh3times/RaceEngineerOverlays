@@ -3,7 +3,7 @@
 Research for [#23](https://github.com/jwh3times/RaceEngineerOverlays/issues/23), on the
 [route to reo 1.0](https://github.com/jwh3times/RaceEngineerOverlays/issues/21). Researched
 2026-11-27. This file lives on the `research/positions-and-track-outlines` branch, which is never
-merged.
+merged. *(Corrected 2026-12-05: the file now lives on `main`, in `docs/research/`.)*
 
 ## Answer
 

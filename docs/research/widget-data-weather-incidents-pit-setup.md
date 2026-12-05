@@ -5,7 +5,8 @@ Research for issue #24 on the route-to-1.0 map (#21). Question: what data do the
 iRacing expose it? Le Mans Ultimate is covered only for these four widgets; #22 covers LMU in
 general.
 
-Researched 2026-11-27. This branch is never merged.
+Researched 2026-11-27. This branch is never merged. *(Corrected 2026-12-05: the file now lives on
+`main`, in `docs/research/`.)*
 
 ## Answer in one table
 
