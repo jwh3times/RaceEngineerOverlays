@@ -15,6 +15,13 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.21] - 2026-12-05
+
+### Changed
+
+- `SECURITY.md` calls the people who choose driver and team names "other drivers", the glossary's
+  word, instead of "players".
+
 ## [0.1.20] - 2026-12-05
 
 ### Added
