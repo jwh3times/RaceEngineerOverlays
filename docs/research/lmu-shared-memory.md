@@ -3,7 +3,8 @@
 Research for [#22](https://github.com/jwh3times/RaceEngineerOverlays/issues/22), on the
 wayfinder map [#21](https://github.com/jwh3times/RaceEngineerOverlays/issues/21). Researched
 2026-11-27, against LMU v1.4.x (the newest release notes are v1.4.3, 2026-10-02). It lives on the
-`research/lmu-shared-memory` branch, which is never merged.
+`research/lmu-shared-memory` branch, which is never merged. *(Corrected 2026-12-05: the file now
+lives on `main`, in `docs/research/`.)*
 
 Public material only. No code is copied here, and nothing comes from a recorded tape (`AGENTS.md`
 rule 7). Field names are given so the adapter work can find them; layouts and code are described,
@@ -58,7 +59,7 @@ header", not as read from the header.
 | S6 | Known Issues and Advice: plugins are switched off in `UserData\player\CustomPluginVariables.JSON`. [link](https://guide.lemansultimate.com/hc/en-gb/articles/13240843908623-Known-Issues-and-Advice) | Official | High |
 | S7 | TinyPedal's `pyLMUSharedMemory` (MIT), commit `e9b71b6`: `lmu_data.py`, `lmu_mmap.py`. It says it is "based on LMU SharedMemoryInterface header file by S397". [github](https://github.com/TinyPedal/pyLMUSharedMemory) | Header-derived mirror, with the header's field comments | Medium-high |
 | S8 | TinyPedal (GPL-3.0), commit `62aa71f`: `tinypedal/adapter/lmu_sharedmemory.py`, `lmu_reader.py`, `lmu_restapi.py`, `tinypedal/process/session.py`. [github](https://github.com/TinyPedal/TinyPedal) | Mature open-source LMU overlay | Medium |
-| S9 | irDashies (MIT), commit `f831814`: `docs/LMU_RECORD_REPLAY.md`, `docs/LMU_TRACK_GEOMETRY.md`, `src/app/lmu/**` (struct port, shared-memory source, tape format, REST tasks, WebSocket, mappers). [github](https://github.com/tariknz/irdashies) | Open-source overlay, the one reo replaces | Medium |
+| S9 | irDashies (MIT), commit `f831814`: `docs/LMU_RECORD_REPLAY.md`, `docs/LMU_TRACK_GEOMETRY.md`, `src/app/lmu/**` (struct port, shared-memory source, tape format, REST tasks, WebSocket, mappers). [github](https://github.com/tariknz/irdashies) | Open-source overlay, the one reo replaces *(Corrected 2026-12-04: reo 1.0 replaces Racelabs and iOverlay, per [#21](https://github.com/jwh3times/RaceEngineerOverlays/issues/21); irDashies is only a source here)* | Medium |
 | S10 | TRACE, `docs/le-mans-ultimate.md` (MIT), commit `d927b16`. Measured against the installed header. [github](https://github.com/keystroke-tools/TRACE/blob/master/docs/le-mans-ultimate.md) | Open-source telemetry tool | Medium |
 | S11 | SimMagicFix, `src/core/lmu_lock.h` (MIT), commit `42feb96`: a lock-compatible reimplementation. [github](https://github.com/SunNathan/SimMagicFix) | Open source | Medium |
 | S12 | LMU Pitwall README (MIT): the "Enable Plugins" switch and the rates. [github](https://github.com/Swizzjack/lmu-pitwall) | Open source | Medium-low |
@@ -182,7 +183,8 @@ The paths in use, with what they give an overlay [S9 `src/app/lmu/rest/tasks.ts`
 
 Cost note: irDashies hashes each body, skips parsing when it hasn't changed, and backs off to 5 s.
 It polls `/rest/watch/standings` only every 10 s, because parsing it costs real CPU [S9]. That
-matters for the budget: under 10% of a core.
+matters for the budget: under 10% of a core. *(Corrected 2026-12-04: the budget decided in
+[#44](https://github.com/jwh3times/RaceEngineerOverlays/issues/44) is at most 75 % of one core.)*
 
 ### 3. The UI WebSocket (`127.0.0.1:6398/websocket/ui`)
 
