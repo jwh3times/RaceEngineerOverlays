@@ -120,9 +120,10 @@ The convention: libraries go in `crates/<name>` as package `reo-<name>`, and bin
 | `crates/lmudata`, `crates/lmu` | LMU's reader and adapter, mirroring iRacing's pair. | after 1.0 |
 | `crates/feed` | The optional localhost feed. | after 1.0 |
 
-`data/` holds the data files reo ships: the car-to-manufacturer table, the default themes and
-layouts, and pit service times. `packaging/` holds Velopack's configuration and the pinned emblem
-pack version. The emblem pack itself lives in its own repository.
+The route also adds two folders. `data/` is for the data files reo ships: the car-to-manufacturer
+table, the default themes and layouts, and pit service times. `packaging/` is for Velopack's
+configuration and the pinned emblem pack version. The emblem pack itself goes in its own
+repository.
 
 ## Measured so far
 
