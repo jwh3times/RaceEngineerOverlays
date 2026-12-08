@@ -11,7 +11,8 @@ use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand};
 use reo_iracing::{Connection, IRacingSource};
 use reo_irsdk::{Client, SharedBuffer, SharedMemory, VarTable};
-use reo_model::{Poll, SessionInfo, Telemetry, TelemetrySource};
+use reo_model::{Poll, SessionInfo, Telemetry, TelemetrySource, TrackSurface};
+use reo_service::{Service, Snapshot, Step};
 use reo_tape::{Player, Record};
 
 #[derive(Parser)]
@@ -47,8 +48,8 @@ enum Command {
         #[arg(long)]
         raw: bool,
     },
-    /// Run a whole tape through the iRacing adapter as fast as possible and
-    /// report timings and sanity statistics.
+    /// Run a whole tape through the iRacing adapter and the telemetry service
+    /// as fast as possible and report timings and sanity statistics.
     Check {
         /// Path to a tape: a `.reo-tape` or an irDashies `.irdt`.
         tape: PathBuf,
@@ -328,8 +329,8 @@ impl std::fmt::Display for Range {
 fn check(path: &std::path::Path) -> Result<()> {
     let wall = Instant::now();
     let mut tape = Player::open(path).with_context(|| format!("opening {}", path.display()))?;
-    let mut src = tape_source(tape.memory());
-    let mut t = Telemetry::default();
+    let (mut svc, mut reader) = Service::new(tape_source(tape.memory()));
+    let mut service = ServiceStats::default();
 
     let (mut frames, mut sessions, mut gaps, mut disconnects) = (0u64, 0u64, 0u64, 0u64);
     let (mut updated, mut not_updated, mut tick_jumps) = (0u64, 0u64, 0u64);
@@ -359,20 +360,33 @@ fn check(path: &std::path::Path) -> Result<()> {
             Record::Frame { elapsed_s } => {
                 frames += 1;
                 elapsed = elapsed_s;
-                let revisions = src.session_stats().revisions;
+                let revisions = svc.source().session_stats().revisions;
                 let begin = Instant::now();
-                let poll = src.poll(Duration::ZERO, &mut t);
+                let poll = svc.poll_source(Duration::ZERO);
                 let ns = as_ns(begin.elapsed());
-                let handed_off = src.session_stats().revisions > revisions;
+                let handed_off = svc.source().session_stats().revisions > revisions;
+
+                // The service's own share, apart from the adapter's poll.
+                let begin = Instant::now();
+                let step = svc.apply();
+                let service_ns = as_ns(begin.elapsed());
+                if step == Step::Tick {
+                    service.cost_ns.push(service_ns);
+                }
+                if step != Step::Nothing {
+                    service.add(reader.read().snapshot, step);
+                }
+
                 match poll {
                     Poll::Updated { .. } if handed_off => {
                         updated += 1;
                         revision_tick_ns.push(ns);
-                        let stats = src.session_stats();
+                        let stats = svc.source().session_stats();
                         copy_ns.extend(stats.last_copy.map(as_ns));
                         hand_off_ns.extend(stats.last_hand_off.map(as_ns));
                         // Untimed: let the worker finish so the replay stays
                         // deterministic and every revision gets parsed.
+                        let src = svc.source_mut();
                         if src.wait_for_session(Duration::from_secs(5)) {
                             parse_ns.extend(src.session_stats().last_parse.map(as_ns));
                         } else {
@@ -385,6 +399,7 @@ fn check(path: &std::path::Path) -> Result<()> {
                     }
                     _ => not_updated += 1,
                 }
+                let t = svc.telemetry();
                 if last_tick.is_some_and(|prev| t.tick != prev + 1) {
                     tick_jumps += 1;
                 }
@@ -430,6 +445,7 @@ fn check(path: &std::path::Path) -> Result<()> {
     println!(
         "adapter         {updated} ticks delivered, {not_updated} frames not delivered, {tick_jumps} tick discontinuities"
     );
+    let src = svc.source();
     let stats = src.session_stats();
     println!(
         "session parses  {} applied of {} revisions{}{}",
@@ -511,7 +527,76 @@ fn check(path: &std::path::Path) -> Result<()> {
     println!("cars in world   max {max_in_world}");
     println!("flags seen      {flags_seen:?}");
     println!("phases seen     {phases_seen:?}");
+
+    let latest = reader.read().snapshot;
+    println!();
+    println!(
+        "service         {} snapshots published, {} session resets, {} connection changes",
+        latest.seq, latest.session_resets, service.connection_changes
+    );
+    println!("service cost    {}", percentiles(&mut service.cost_ns));
+    println!(
+        "relative        {} ticks with Relative, {} with the driver's car on track, at most {} cars in the order",
+        service.relative_ticks, service.on_track_ticks, service.most_cars
+    );
+    println!("  time ahead s  {}", service.ahead);
+    println!("  time behind s {}", service.behind);
+    println!(
+        "  laps          {} ticks with a car lapping the driver, {} with a car being lapped",
+        service.lapping_ticks, service.lapped_ticks
+    );
     Ok(())
+}
+
+/// What `reo check` reports about the telemetry service.
+#[derive(Default)]
+struct ServiceStats {
+    /// The service's share of each tick: deriving and publishing the snapshot.
+    cost_ns: Vec<u32>,
+    connection: reo_service::ConnectionState,
+    connection_changes: u64,
+    /// Ticks with Relative present: the driver's car in the world.
+    relative_ticks: u64,
+    on_track_ticks: u64,
+    most_cars: usize,
+    /// Time to the car directly ahead of the driver, and directly behind.
+    ahead: Range,
+    behind: Range,
+    lapping_ticks: u64,
+    lapped_ticks: u64,
+}
+
+impl ServiceStats {
+    fn add(&mut self, s: &Snapshot, step: Step) {
+        if s.connection != self.connection {
+            self.connection_changes += 1;
+            self.connection = s.connection;
+        }
+        if step != Step::Tick {
+            return;
+        }
+        let Some(rel) = s.relative() else {
+            return;
+        };
+        let (cars, pos) = (rel.cars(), rel.driver_pos());
+        self.relative_ticks += 1;
+        if s.telemetry.driver_car().map(|c| c.surface) == Some(TrackSurface::OnTrack) {
+            self.on_track_ticks += 1;
+        }
+        self.most_cars = self.most_cars.max(cars.len());
+        if let Some(t) = pos.checked_sub(1).and_then(|i| cars[i].time) {
+            self.ahead.add(f64::from(t));
+        }
+        if let Some(t) = cars.get(pos + 1).and_then(|c| c.time) {
+            self.behind.add(f64::from(t));
+        }
+        if cars.iter().any(|c| c.laps > 0) {
+            self.lapping_ticks += 1;
+        }
+        if cars.iter().any(|c| c.laps < 0) {
+            self.lapped_ticks += 1;
+        }
+    }
 }
 
 fn add_range(r: &mut Range, v: f64) {

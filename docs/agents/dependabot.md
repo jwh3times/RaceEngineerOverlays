@@ -13,6 +13,8 @@ and in the scheduled review. These facts apply to this repository only.
   blocks of a `.reo-tape` (`crates/tape/src/writer.rs`, `reader.rs`), building libzstd from C
   through `zstd-sys`; `jiff` gives the local time in a tape's default name
   (`crates/tape/src/name.rs`, `apps/reo-cli/src/record.rs`); `ctrlc` stops `reo record`.
+  `triple_buffer` is the telemetry service's lock-free hand-off of the newest snapshot to its
+  reader (`crates/service/src/lib.rs`).
 - **Toolchain:** `rust-toolchain.toml` pins Rust 1.100, the same as `rust-version` in Cargo.toml
   (the MSRV). Dependabot does not bump it.
 - **Node 26** (`.nvmrc`) runs the repository scripts, which have no dependencies and no
@@ -59,7 +61,7 @@ and in the scheduled review. These facts apply to this repository only.
   `crates/irsdk/src/client.rs` and `crates/irsdk/src/testing.rs` (encoding_rs),
   `crates/iracing/src/session.rs` (serde_yaml_ng), `apps/reo-cli/src/main.rs` (clap, anyhow),
   `crates/tape/src/writer.rs` and `reader.rs` (zstd), `crates/tape/src/name.rs` and
-  `apps/reo-cli/src/record.rs` (jiff, ctrlc).
+  `apps/reo-cli/src/record.rs` (jiff, ctrlc), `crates/service/src/lib.rs` (triple_buffer).
 - The `with:` inputs in `ci.yml` and `release.yml`.
 
 ## Grounding facts
@@ -68,7 +70,8 @@ and in the scheduled review. These facts apply to this repository only.
   job with an error naming the required `rustc` version. The fix is a decision, not a retry: hold
   the dependency back, or raise `rust-version` and `rust-toolchain.toml` together in their own PR.
 - **No test touches a running sim.** The suite builds synthetic shared-memory images
-  (`reo_irsdk::testing::ImageBuilder`); a green CI says nothing about a live iRacing mapping. The
+  (`reo_irsdk::testing::ImageBuilder`) and, above the adapter, plain model values; a green CI says
+  nothing about a live iRacing mapping. The
   maintainer can replay a recorded race locally with `reo check <tape>` (`AGENTS.md`).
 - **The changelog check says nothing about the dependency.** CI runs `check-changelog.mjs` with no
   `--source`, so a branch with no `changelog.d/` fragment, as a Dependabot branch is, passes it. At

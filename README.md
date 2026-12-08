@@ -15,8 +15,9 @@ Early. The telemetry core is done: it reads iRacing's shared memory (about 1.2 Â
 maps it onto a sim-agnostic model. The stack is chosen after a live spike on the rig: native
 Direct2D, one surface per monitor. The model calls the person racing the driver, and a car not on
 the lap has no lap position (`None`), not iRacing's `-1` sentinel. There are no widgets yet. reo
-records and replays its own tapes (`reo record`). The next step is the route's third slice: the
-telemetry service.
+records and replays its own tapes (`reo record`). The telemetry service publishes one snapshot per
+sim tick, with the derived state Relative needs, and `reo check` runs it over a whole tape. The
+next step is the route's fourth slice: the overlay runtime and Relative.
 
 ## The `reo` CLI
 
@@ -28,7 +29,7 @@ reo watch                     # a running summary line, live from iRacing
 reo watch --tape <tape> --speed 10
 reo vars --tape <tape>        # every SDK variable with its current value
 reo session --raw --tape <tape>
-reo check <tape>              # replay a whole tape and report timings and sanity statistics
+reo check <tape>              # replay a whole tape through the adapter and the telemetry service, and report timings and sanity statistics
 reo record                    # record a live iRacing run to tapes/, until Ctrl+C or the sim exits
 reo record --tape <tape>      # convert a tape to a .reo-tape, or re-write one cut off mid-recording
 ```

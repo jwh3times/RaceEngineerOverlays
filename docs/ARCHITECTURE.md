@@ -110,9 +110,9 @@ The convention: libraries go in `crates/<name>` as package `reo-<name>`, and bin
 | `crates/model` (`reo-model`) | Sim-agnostic types: `Telemetry` (per tick, reused), `SessionInfo` (rare, `Arc`), the `TelemetrySource` trait. SI units, `None` for "not provided". | exists |
 | `crates/irsdk` (`reo-irsdk`) | iRacing shared-memory reader: header and variable table parsing, torn-read-safe row copies, typed `Var<T>` handles, the Windows mapping and event. Includes `testing::ImageBuilder` for synthetic images. | exists |
 | `crates/iracing` (`reo-iracing`) | Adapter: maps SDK variables and session YAML onto `reo-model`; `IRacingSource` handles connecting and reconnecting, and decodes and parses each session-YAML revision on a worker thread it owns, so the poll only copies the text out of shared memory. | exists |
-| `apps/reo-cli` (`reo`) | Developer CLI: `watch`, `vars`, `session` (live or from a tape), `check` (runs a whole tape and reports timings and sanity statistics) and `record` (records a live run, or converts a tape, to a `.reo-tape`). Later `measure`. | exists |
+| `apps/reo-cli` (`reo`) | Developer CLI: `watch`, `vars`, `session` (live or from a tape), `check` (runs a whole tape through the adapter and the telemetry service and reports timings and sanity statistics) and `record` (records a live run, or converts a tape, to a `.reo-tape`). Later `measure`. | exists |
 | `crates/tape` (`reo-tape`) | reo's tape format (`.reo-tape`), the recorder and the player, and the read-only `.irdt` reader moved out of the CLI. The player detects the format and rebuilds the shared-memory image, so the real reader and adapter run on it. Used by the CLI, and by the app later. | exists |
-| `crates/service` (`reo-service`) | The telemetry service: the per-tick snapshot, derived state and the latest-value hand-off. Depends only on `reo-model`, so `reo check` can test it against tapes. | slice 3 |
+| `crates/service` (`reo-service`) | The telemetry service: the per-tick snapshot (telemetry, the shared session description, the connection state and the session reset count), Relative's derived state, and the latest-value hand-off, a triple buffer read through one `Reader`. It runs on its own `reo-service` thread, or one step at a time for `reo check` and the tests. Depends only on `reo-model`, so `reo check` can test it against tapes. | exists |
 | `crates/ui` (`reo-ui`) | Layout, text, the style table and themes on Direct2D and DirectWrite, and the `Widget` trait. Knows nothing of windows, monitors or sims, so a widget can be drawn offscreen in a test. | slice 4 |
 | `crates/overlay` (`reo-overlay`) | The runtime: one click-through window and DirectComposition surface per monitor, the render thread, pacing, placing widgets, and edit mode's mouse handling. Depends on `reo-ui`, never on a sim. | slice 4 |
 | `crates/widgets` (`reo-widgets`) | Every widget, one module each. Depends on `reo-model`, the service's snapshot and `reo-ui`; never on a sim crate or on `reo-overlay`. | slice 4 |
@@ -159,6 +159,17 @@ replay keeps the session-info region length the sim reports (512 KiB, with the
   poll that closes and compresses a block **p99 about 0.6 ms, max 1.1–4.4 ms**. That is well inside
   a 16.7 ms tick, so the recorder compresses inline, and it allocates nothing per tick in steady
   state.
+
+**The telemetry service** (2026-12-08), on the same AI race (41 cars), release build:
+
+- The service's own share of a tick, timed around the derive and the publish apart from the
+  adapter's poll, over eleven runs: **mean 1.1–1.6 µs, p50 0.9–1.5 µs, p99 2.2–3.2 µs**, max
+  140–800 µs. It allocates nothing per tick in steady state.
+- `reo check` reports the same service results on the `.irdt` and on its `.reo-tape`: 36,000
+  snapshots, one session reset, and Relative on every tick with up to 41 cars in the order.
+- Relative's times to the cars directly ahead and behind stay within 2 s. A car of another class
+  almost level with the driver can get a time whose sign disagrees with its place in the order (by
+  up to 0.33 s), because each class has its own estimated-time profile.
 
 **The stack spike** (2026-12-04). It drew 13 Relative widgets on the rig against live iRacing,
 measured with PresentMon 2.6.0. Each figure is the change in the sim's mean frame time from the
@@ -216,6 +227,8 @@ map (2026-11-27 to 2026-12-07), which holds the decision behind each step.
 - **Core:** the iRacing reader, the model, the adapter, the CLI and `.irdt` tape playback.
 - **The model's Driver, and lap position without a sentinel** (slice 1).
 - **reo's own tapes:** `reo-tape`, `reo record`, and `--tape` for either format (slice 2).
+- **The telemetry service:** `reo-service`, with the snapshot, session resets, Relative's derived
+  state and the hand-off, and `reo check` running it over a whole tape (slice 3).
 - **Stack spike:** native against WebView2, measured live.
 
 ### Alpha (`0.1.x`)
