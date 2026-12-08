@@ -15,6 +15,12 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.29] - 2026-12-07
+
+### Changed
+
+- `docs/ARCHITECTURE.md` lists reo's own tapes (slice 2 of the route to reo 1.0) as done.
+
 ## [0.1.28] - 2026-12-07
 
 ### Added
