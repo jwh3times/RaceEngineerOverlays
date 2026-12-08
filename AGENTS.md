@@ -26,14 +26,17 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo fmt --all                             # CI runs `cargo fmt --all --check`
 cargo build --release --locked -p reo-cli
 
-# Validate the core against a recorded race (no sim needed)
+# Validate the core against a recorded race (no sim needed). A tape is a
+# .reo-tape or an irDashies .irdt; the format is detected from the file.
 target/release/reo check tapes/ai-race-10min.irdt
-target/release/reo watch --irdt tapes/ai-race-10min.irdt --speed 10
-target/release/reo vars  --irdt <tape>      # every variable with its current value
-target/release/reo session --raw --irdt <tape>
+target/release/reo watch --tape tapes/ai-race-10min.irdt --speed 10
+target/release/reo vars  --tape <tape>      # every variable with its current value
+target/release/reo session --raw --tape <tape>
+target/release/reo record --tape tapes/ai-race-10min.irdt   # convert to a .reo-tape in tapes/
 
 # Live (iRacing running)
 target/release/reo watch
+target/release/reo record                   # record to tapes/; Ctrl+C or the sim exiting stops it
 ```
 
 `rust-toolchain.toml` pins the compiler (Rust 1.100, the same as `rust-version` in `Cargo.toml`);
@@ -68,15 +71,18 @@ Once a PR is open, read [docs/agents/merging.md](docs/agents/merging.md).
   downstream. Adapters must not leak sim-specific types past it.
 - `crates/irsdk`: iRacing shared-memory reader.
 - `crates/iracing`: iRacing adapter onto the model.
+- `crates/tape`: reo's tape format (`.reo-tape`), the recorder and the player, and the read-only
+  irDashies `.irdt` reader. The CLI holds no format code.
 - `apps/reo-cli`: developer CLI (`reo`).
 - `docs/`: architecture and decisions; `docs/research/` holds dated research findings, and
   `docs/agents/` the settings the shared skills read.
 - `assets/brand/`: the reo icon, its SVG sources and the generated PNG and ICO files, with
   `render-icon.mjs` to regenerate them (its `README.md`).
 - `scripts/`: repository scripts (Node, no dependencies) and their tests.
-- `tapes/`: local telemetry recordings for validation, ignored by git (rule 7). It holds
-  `ai-race-10min.irdt` and `lmu-session.lmudt`, taken from upstream irDashies' test data (MIT,
-  stored there in Git LFS); fetch them from there on a fresh machine.
+- `tapes/`: local telemetry recordings for validation, ignored by git (rule 7). `reo record`
+  writes its `.reo-tape` files here. It also holds `ai-race-10min.irdt` and `lmu-session.lmudt`,
+  taken from upstream irDashies' test data (MIT, stored there in Git LFS); fetch them from there
+  on a fresh machine.
 
 ## Rules for every change
 
@@ -92,8 +98,9 @@ Once a PR is open, read [docs/agents/merging.md](docs/agents/merging.md).
    fail without its fix: check that before trusting it.
 6. iRacing strings are Windows-1252, and its session YAML is not always valid YAML (unquoted
    names). Go through `reo_iracing::session::sanitize`.
-7. **Telemetry recordings stay out of git** (`*.irdt`, `*.lmudt` are ignored). They carry driver
-   names and customer IDs; tests build synthetic data instead.
+7. **Telemetry recordings stay out of git** (`*.reo-tape`, `*.irdt`, `*.lmudt` are ignored). They
+   carry driver names and customer IDs, the session's IDs and the recorder's car setup; tests
+   build synthetic data instead.
 
 ## Development flow
 

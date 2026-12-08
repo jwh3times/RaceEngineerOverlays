@@ -2,6 +2,7 @@
 
 # Telemetry recordings can contain driver names and customer IDs.
 /tapes/
+*.reo-tape
 *.irdt
 *.lmudt
 

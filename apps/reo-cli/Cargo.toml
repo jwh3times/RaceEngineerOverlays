@@ -1,6 +1,6 @@
 [package]
 name = "reo-cli"
-description = "Developer CLI: inspect live or recorded sim telemetry and benchmark the core"
+description = "Developer CLI: record, inspect and replay live or recorded sim telemetry, and benchmark the core"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,9 +15,12 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
+ctrlc.workspace = true
+jiff = { workspace = true, features = ["tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 reo-iracing.workspace = true
 reo-irsdk.workspace = true
 reo-model.workspace = true
+reo-tape.workspace = true
 
 [lints]
 workspace = true

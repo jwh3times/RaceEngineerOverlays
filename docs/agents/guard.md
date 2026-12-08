@@ -10,7 +10,7 @@ Each `##` heading is one setting, defined in `.agents/skills/open-pr/settings/gu
 
 ## Ask commands
 
-- `^git add\b.*\.(irdt|lmudt)\b` — a telemetry recording carries driver names and customer IDs,
+- `^git add\b.*\.(irdt|lmudt|reo-tape)\b` — a telemetry recording carries driver names and customer IDs,
   and `.gitignore` keeps them out on purpose (`AGENTS.md` rule 7).
 
 ## Protected paths

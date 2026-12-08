@@ -110,8 +110,8 @@ The convention: libraries go in `crates/<name>` as package `reo-<name>`, and bin
 | `crates/model` (`reo-model`) | Sim-agnostic types: `Telemetry` (per tick, reused), `SessionInfo` (rare, `Arc`), the `TelemetrySource` trait. SI units, `None` for "not provided". | exists |
 | `crates/irsdk` (`reo-irsdk`) | iRacing shared-memory reader: header and variable table parsing, torn-read-safe row copies, typed `Var<T>` handles, the Windows mapping and event. Includes `testing::ImageBuilder` for synthetic images. | exists |
 | `crates/iracing` (`reo-iracing`) | Adapter: maps SDK variables and session YAML onto `reo-model`; `IRacingSource` handles connecting and reconnecting, and decodes and parses each session-YAML revision on a worker thread it owns, so the poll only copies the text out of shared memory. | exists |
-| `apps/reo-cli` (`reo`) | Developer CLI: `watch`, `vars`, `session` (live or from a tape) and `check` (runs a whole tape and reports timings and sanity statistics). Later `record` and `measure`. | exists |
-| `crates/tape` (`reo-tape`) | reo's tape format and recorder, and the read-only `.irdt` reader moved out of the CLI. Used by the app and the CLI. | slice 2 |
+| `apps/reo-cli` (`reo`) | Developer CLI: `watch`, `vars`, `session` (live or from a tape), `check` (runs a whole tape and reports timings and sanity statistics) and `record` (records a live run, or converts a tape, to a `.reo-tape`). Later `measure`. | exists |
+| `crates/tape` (`reo-tape`) | reo's tape format (`.reo-tape`), the recorder and the player, and the read-only `.irdt` reader moved out of the CLI. The player detects the format and rebuilds the shared-memory image, so the real reader and adapter run on it. Used by the CLI, and by the app later. | exists |
 | `crates/service` (`reo-service`) | The telemetry service: the per-tick snapshot, derived state and the latest-value hand-off. Depends only on `reo-model`, so `reo check` can test it against tapes. | slice 3 |
 | `crates/ui` (`reo-ui`) | Layout, text, the style table and themes on Direct2D and DirectWrite, and the `Widget` trait. Knows nothing of windows, monitors or sims, so a widget can be drawn offscreen in a test. | slice 4 |
 | `crates/overlay` (`reo-overlay`) | The runtime: one click-through window and DirectComposition surface per monitor, the render thread, pacing, placing widgets, and edit mode's mouse handling. Depends on `reo-ui`, never on a sim. | slice 4 |
@@ -147,6 +147,18 @@ replay keeps the session-info region length the sim reports (512 KiB, with the
     the buffer was reused, allocating and faulting in fresh pages made this tick
     about 200 µs.
   - The decode and parse on the worker cost **mean 4.6 ms, max about 7.5 ms**.
+
+**reo's own tapes** (2026-12-07), on the same AI race, release build:
+
+- Converted to `.reo-tape`, the 348.2 MB `.irdt` becomes **40.2 MB, about 8.7 times smaller**:
+  about 4 MB a minute, or 240 MB an hour, where the raw rows are about 2 GB an hour. Each block
+  holds about a second of rows, XORed with the row before and compressed with zstd at level 3.
+- `reo check` reports the same records, ticks, session parses and ranges on both files; only the
+  timings differ.
+- Recording, timed per poll by replaying the tape into the recorder: **p50 0.4 µs**, and the
+  poll that closes and compresses a block **p99 about 0.6 ms, max 1.1–4.4 ms**. That is well inside
+  a 16.7 ms tick, so the recorder compresses inline, and it allocates nothing per tick in steady
+  state.
 
 **The stack spike** (2026-12-04). It drew 13 Relative widgets on the rig against live iRacing,
 measured with PresentMon 2.6.0. Each figure is the change in the sim's mean frame time from the
@@ -202,6 +214,7 @@ map (2026-11-27 to 2026-12-07), which holds the decision behind each step.
 ### Done
 
 - **Core:** the iRacing reader, the model, the adapter, the CLI and `.irdt` tape playback.
+- **reo's own tapes:** `reo-tape`, `reo record`, and `--tape` for either format (slice 2).
 - **Stack spike:** native against WebView2, measured live.
 
 ### Alpha (`0.1.x`)
@@ -226,8 +239,11 @@ map (2026-11-27 to 2026-12-07), which holds the decision behind each step.
    - **Reading:** `--tape` replaces `--irdt`, and the format is detected from the file.
    - **The `.irdt` reader** moves into the crate, read-only.
    - **Git:** `.reo-tape` joins `.gitignore` and rule 7 in `AGENTS.md`.
-   - **Open:** tape privacy. What reo tells anyone who records a tape, since tapes carry driver
-     names and customer IDs.
+   - **Tape privacy** ([#62](https://github.com/jwh3times/RaceEngineerOverlays/issues/62)):
+     tapes stay raw and local, with nothing redacted. Every `reo record` run prints what a tape
+     holds and asks the recorder to keep it to themselves, with no prompt; `reo record --help`,
+     the README and SECURITY.md say the same. The track and session type are made safe before
+     they go into a file name.
 3. **The telemetry service (`reo-service`).** It holds:
    - the per-tick snapshot, the latest-value hand-off and the connection state;
    - session resets and sim time;

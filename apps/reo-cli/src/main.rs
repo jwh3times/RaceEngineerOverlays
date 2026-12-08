@@ -1,6 +1,7 @@
-//! `reo`: developer CLI for inspecting telemetry and checking the core against recordings.
+//! `reo`: developer CLI for recording and inspecting telemetry and checking the
+//! core against tapes.
 
-mod irdt;
+mod record;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -11,14 +12,13 @@ use clap::{Args, Parser, Subcommand};
 use reo_iracing::{Connection, IRacingSource};
 use reo_irsdk::{Client, SharedBuffer, SharedMemory, VarTable};
 use reo_model::{Poll, SessionInfo, Telemetry, TelemetrySource};
-
-use crate::irdt::{IrdtTape, Record};
+use reo_tape::{Player, Record};
 
 #[derive(Parser)]
 #[command(
     name = "reo",
     version,
-    about = "Inspect live or recorded sim telemetry"
+    about = "Record and inspect live or recorded sim telemetry"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -50,16 +50,32 @@ enum Command {
     /// Run a whole tape through the iRacing adapter as fast as possible and
     /// report timings and sanity statistics.
     Check {
-        /// Path to an irDashies `.irdt` tape.
+        /// Path to a tape: a `.reo-tape` or an irDashies `.irdt`.
         tape: PathBuf,
+    },
+    /// Record a live iRacing run to a `.reo-tape`, or convert a tape to one.
+    ///
+    /// Live, it waits for iRacing to start and records until Ctrl+C or until
+    /// the sim exits.
+    #[command(after_help = record::PRIVACY_NOTICE)]
+    Record {
+        /// Convert this tape (`.irdt`, or a `.reo-tape` to re-write with an
+        /// index) instead of recording live.
+        #[arg(long)]
+        tape: Option<PathBuf>,
+        /// Where to write the tape. Default:
+        /// `tapes/<yyyy-mm-dd-hhmm>-<track>-<session type>.reo-tape`.
+        /// An existing file is never overwritten.
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
 }
 
 #[derive(Args, Clone)]
 struct Input {
-    /// Read an irDashies `.irdt` tape instead of the live sim.
+    /// Read a tape (a `.reo-tape` or an irDashies `.irdt`) instead of the live sim.
     #[arg(long, conflicts_with = "mapping")]
-    irdt: Option<PathBuf>,
+    tape: Option<PathBuf>,
     /// Shared-memory mapping name (default: iRacing's).
     #[arg(long)]
     mapping: Option<String>,
@@ -74,6 +90,7 @@ fn main() -> Result<()> {
         Command::Vars { input } => vars(&input),
         Command::Session { input, raw } => session(&input, raw),
         Command::Check { tape } => check(&tape),
+        Command::Record { tape, out } => record::run(tape.as_deref(), out.as_deref()),
     }
 }
 
@@ -82,7 +99,7 @@ fn main() -> Result<()> {
 #[allow(clippy::large_enum_variant)]
 enum Feed {
     Live(Box<dyn LiveSource>),
-    Tape(IrdtTape, IRacingSource<SharedBuffer>),
+    Tape(Player, IRacingSource<SharedBuffer>),
 }
 
 /// The parts of a live source the CLI needs beyond [`TelemetrySource`].
@@ -110,8 +127,8 @@ impl<M: SharedMemory + Send> LiveSource for IRacingSource<M> {
 
 impl Feed {
     fn open(input: &Input) -> Result<Self> {
-        if let Some(path) = &input.irdt {
-            let tape = IrdtTape::open(path)?;
+        if let Some(path) = &input.tape {
+            let tape = Player::open(path).with_context(|| format!("opening {}", path.display()))?;
             let source = tape_source(tape.memory());
             return Ok(Self::Tape(tape, source));
         }
@@ -136,7 +153,7 @@ impl Feed {
             },
             Self::Tape(tape, src) => loop {
                 match tape.next_record()? {
-                    None | Some(Record::End) => return Ok(false),
+                    None => return Ok(false),
                     Some(Record::Frame { elapsed_s }) => {
                         if let Some((start, speed)) = pace {
                             let due = start + Duration::from_secs_f64(elapsed_s / speed);
@@ -168,10 +185,10 @@ fn live_feed(input: &Input) -> Result<Feed> {
 
 #[cfg(not(windows))]
 fn live_feed(_: &Input) -> Result<Feed> {
-    bail!("live telemetry needs Windows; pass --irdt <tape>")
+    bail!("live telemetry needs Windows; pass --tape <tape>")
 }
 
-fn tape_source(mem: SharedBuffer) -> IRacingSource<SharedBuffer> {
+pub(crate) fn tape_source(mem: SharedBuffer) -> IRacingSource<SharedBuffer> {
     IRacingSource::with_opener(move || {
         Some(Connection {
             client: Client::new(mem.clone()),
@@ -310,13 +327,13 @@ impl std::fmt::Display for Range {
 
 fn check(path: &std::path::Path) -> Result<()> {
     let wall = Instant::now();
-    let mut tape = IrdtTape::open(path)?;
+    let mut tape = Player::open(path).with_context(|| format!("opening {}", path.display()))?;
     let mut src = tape_source(tape.memory());
     let mut t = Telemetry::default();
 
     let (mut frames, mut sessions, mut gaps, mut disconnects) = (0u64, 0u64, 0u64, 0u64);
     let (mut updated, mut not_updated, mut tick_jumps) = (0u64, 0u64, 0u64);
-    let mut poll_ns: Vec<u32> = Vec::with_capacity(tape.record_count as usize);
+    let mut poll_ns: Vec<u32> = Vec::new();
     let mut revision_tick_ns: Vec<u32> = Vec::new();
     let mut copy_ns: Vec<u32> = Vec::new();
     let mut hand_off_ns: Vec<u32> = Vec::new();
@@ -399,11 +416,10 @@ fn check(path: &std::path::Path) -> Result<()> {
             Record::SessionInfo => sessions += 1,
             Record::Gap => gaps += 1,
             Record::Disconnect => disconnects += 1,
-            Record::End => break,
         }
     }
 
-    println!("tape            {}", path.display());
+    println!("tape            {} ({:?})", path.display(), tape.format());
     println!(
         "duration        {elapsed:.1} s of telemetry, checked in {:.2} s",
         wall.elapsed().as_secs_f64()
