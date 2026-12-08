@@ -206,12 +206,15 @@ map (2026-11-27 to 2026-12-07), which holds the decision behind each step.
 
 ### Alpha (`0.1.x`)
 
-1. **The model's Driver, and lap position without a sentinel.** This is the **first slice**, and
-   it is ready for `/to-spec`. It changes no behaviour except the sentinel fix.
-   - Rename `player`, `PlayerTelemetry` and `player_car_idx` to `driver`, `DriverTelemetry` and
-     `driver_car_idx`, matching **Driver** in `GLOSSARY.md`.
-   - Make each car's `lap_dist_pct` an `Option<f32>`. Today iRacing's `-1.0` leaks through,
-     against rule 1 in `AGENTS.md`.
+1. **The model's Driver, and lap position without a sentinel**
+   ([#60](https://github.com/jwh3times/RaceEngineerOverlays/issues/60)). This is the **first
+   slice**. It changes no behaviour except the sentinel fix, and the CLI's wording to match.
+   - The model's names follow **Driver** in `GLOSSARY.md`: `Telemetry::driver`
+     (`DriverTelemetry`), `SessionInfo::driver_car_idx` and `driver_car` (`DriverCarSpec`), and
+     `SessionInfo::entry(car_idx)` for a car's `DriverEntry`.
+   - `lap_dist_pct`, each car's and the driver's, is an `Option<f32>`. The iRacing adapter maps
+     its `-1` (a car slot not in the world) and an unpublished variable to `None`, following rule
+     1 in `AGENTS.md`.
 2. **reo's own tapes (`reo-tape`)**, as decided in
    [the tape decision](https://github.com/jwh3times/RaceEngineerOverlays/issues/29). The service
    and the first widgets are then tested against tapes recorded on the rig, not only irDashies' AI
