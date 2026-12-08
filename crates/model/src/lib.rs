@@ -42,15 +42,16 @@ pub struct Telemetry {
     /// Seconds since the session started.
     pub session_time: f64,
     pub session: SessionState,
-    pub player: PlayerTelemetry,
+    pub driver: DriverTelemetry,
     /// Every car slot the sim publishes, indexed by [`CarTelemetry::idx`].
-    /// Slots without a car have `surface == TrackSurface::NotInWorld`.
+    /// Slots without a car have `surface == TrackSurface::NotInWorld` and
+    /// `lap_dist_pct == None`.
     pub cars: Vec<CarTelemetry>,
 }
 
 impl Telemetry {
-    pub fn player_car(&self) -> Option<&CarTelemetry> {
-        self.player
+    pub fn driver_car(&self) -> Option<&CarTelemetry> {
+        self.driver
             .car_idx
             .and_then(|i| self.cars.get(usize::from(i)))
     }
@@ -79,10 +80,9 @@ pub enum SessionPhase {
     CoolDown,
 }
 
-/// High-rate data for the car the player is driving (or spectating, if the
-/// sim exposes it that way).
+/// High-rate data for the driver's own car.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct PlayerTelemetry {
+pub struct DriverTelemetry {
     pub car_idx: Option<u16>,
     pub speed: f32,
     pub rpm: f32,
@@ -97,8 +97,9 @@ pub struct PlayerTelemetry {
     pub fuel_level: Option<f32>,
     pub fuel_fraction: Option<f32>,
     pub lap: i32,
-    /// Fraction of the lap completed, `0.0..1.0`.
-    pub lap_dist_pct: f32,
+    /// Fraction of the lap completed, `0.0..1.0`; `None` when the sim doesn't
+    /// place the car on the lap.
+    pub lap_dist_pct: Option<f32>,
     pub lap_current_time: Option<f32>,
     pub lap_last_time: Option<f32>,
     pub lap_best_time: Option<f32>,
@@ -115,7 +116,9 @@ pub struct CarTelemetry {
     /// Lap the car is currently on.
     pub lap: i32,
     pub laps_completed: i32,
-    pub lap_dist_pct: f32,
+    /// Fraction of the lap completed, `0.0..1.0`; `None` when the sim doesn't
+    /// place the car on the lap.
+    pub lap_dist_pct: Option<f32>,
     pub position: Option<u16>,
     pub class_position: Option<u16>,
     pub on_pit_road: bool,
@@ -150,13 +153,13 @@ pub struct SessionInfo {
     pub revision: i64,
     pub track: TrackInfo,
     pub sessions: Vec<SessionDefinition>,
-    pub player_car_idx: Option<u16>,
-    pub player_car: PlayerCarSpec,
+    pub driver_car_idx: Option<u16>,
+    pub driver_car: DriverCarSpec,
     pub drivers: Vec<DriverEntry>,
 }
 
 impl SessionInfo {
-    pub fn driver(&self, car_idx: u16) -> Option<&DriverEntry> {
+    pub fn entry(&self, car_idx: u16) -> Option<&DriverEntry> {
         self.drivers.iter().find(|d| d.car_idx == car_idx)
     }
 }
@@ -189,7 +192,7 @@ pub enum SessionKind {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct PlayerCarSpec {
+pub struct DriverCarSpec {
     pub redline_rpm: Option<f32>,
     pub shift_rpm: Option<f32>,
     pub fuel_capacity_l: Option<f32>,

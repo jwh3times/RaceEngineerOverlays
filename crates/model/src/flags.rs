@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-/// A set of flags currently shown to the player.
+/// A set of flags currently shown to the driver.
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct Flags(u32);
 

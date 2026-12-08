@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use reo_model::{
-    CarClass, DriverEntry, PlayerCarSpec, SessionDefinition, SessionInfo, SessionKind, SimId,
+    CarClass, DriverCarSpec, DriverEntry, SessionDefinition, SessionInfo, SessionKind, SimId,
     TrackInfo,
 };
 use serde_yaml_ng::Value;
@@ -69,8 +69,8 @@ pub fn parse(yaml: &str, revision: i32) -> Result<SessionInfo, ParseError> {
         revision: i64::from(revision),
         track,
         sessions,
-        player_car_idx: int(driver_info, "DriverCarIdx").and_then(|i| u16::try_from(i).ok()),
-        player_car: PlayerCarSpec {
+        driver_car_idx: int(driver_info, "DriverCarIdx").and_then(|i| u16::try_from(i).ok()),
+        driver_car: DriverCarSpec {
             redline_rpm: float(driver_info, "DriverCarRedLine").map(|v| v as f32),
             shift_rpm: float(driver_info, "DriverCarSLShiftRPM")
                 .filter(|&v| v > 0.0)

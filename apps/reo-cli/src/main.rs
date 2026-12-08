@@ -196,15 +196,15 @@ fn watch(input: &Input, speed: f64) -> Result<()> {
 }
 
 fn summary_line(t: &Telemetry, info: Option<&SessionInfo>) -> String {
-    let p = &t.player;
+    let p = &t.driver;
     let in_world = t.cars.iter().filter(|c| c.surface.is_in_world()).count();
     let flags: Vec<_> = t.session.flags.names().collect();
     let driver = p
         .car_idx
-        .and_then(|i| info.and_then(|s| s.driver(i)))
+        .and_then(|i| info.and_then(|s| s.entry(i)))
         .map_or("-", |d| d.name.as_str());
     format!(
-        "t={:7.1}s tick {:>6} | {:<18} | {:5.1} km/h {:5.0} rpm G{:<2} | thr {:3.0}% brk {:3.0}% clu {:3.0}% | lap {:>2} {:5.1}% | fuel {:>5} | Δbest {:>6} | cars {:>2} | {:?} [{}]",
+        "t={:7.1}s tick {:>6} | {:<18} | {:5.1} km/h {:5.0} rpm G{:<2} | thr {:3.0}% brk {:3.0}% clu {:3.0}% | lap {:>2} {:>6} | fuel {:>5} | Δbest {:>6} | cars {:>2} | {:?} [{}]",
         t.session_time,
         t.tick,
         truncate(driver, 18),
@@ -215,7 +215,8 @@ fn summary_line(t: &Telemetry, info: Option<&SessionInfo>) -> String {
         p.brake * 100.0,
         p.clutch * 100.0,
         p.lap,
-        p.lap_dist_pct * 100.0,
+        p.lap_dist_pct
+            .map_or("-".into(), |f| format!("{:5.1}%", f * 100.0)),
         p.fuel_level.map_or("-".into(), |f| format!("{f:.1}")),
         p.delta_to_best.map_or("-".into(), |d| format!("{d:+.2}")),
         in_world,
@@ -334,7 +335,7 @@ fn check(path: &std::path::Path) -> Result<()> {
     let mut max_in_world = 0usize;
     let mut flags_seen = BTreeSet::new();
     let mut phases_seen = BTreeSet::new();
-    let mut player_idx = BTreeSet::new();
+    let mut driver_idx = BTreeSet::new();
 
     while let Some(record) = tape.next_record()? {
         match record {
@@ -372,7 +373,7 @@ fn check(path: &std::path::Path) -> Result<()> {
                 }
                 last_tick = Some(t.tick);
 
-                let p = &t.player;
+                let p = &t.driver;
                 add_range(&mut speed, f64::from(p.speed) * 3.6);
                 add_range(&mut rpm, f64::from(p.rpm));
                 add_range(&mut thr, f64::from(p.throttle));
@@ -392,7 +393,7 @@ fn check(path: &std::path::Path) -> Result<()> {
                 flags_seen.extend(t.session.flags.names());
                 phases_seen.insert(format!("{:?}", t.session.phase));
                 if let Some(i) = p.car_idx {
-                    player_idx.insert(i);
+                    driver_idx.insert(i);
                 }
             }
             Record::SessionInfo => sessions += 1,
@@ -471,12 +472,12 @@ fn check(path: &std::path::Path) -> Result<()> {
             .collect();
         println!("classes         {}", classes.join(" | "));
         println!(
-            "player car      telemetry idx {:?}, session idx {:?}, shift {:?} rpm, redline {:?}, tank {:?} L",
-            player_idx,
-            info.player_car_idx,
-            info.player_car.shift_rpm,
-            info.player_car.redline_rpm,
-            info.player_car.fuel_capacity_l
+            "driver car      telemetry idx {:?}, session idx {:?}, shift {:?} rpm, redline {:?}, tank {:?} L",
+            driver_idx,
+            info.driver_car_idx,
+            info.driver_car.shift_rpm,
+            info.driver_car.redline_rpm,
+            info.driver_car.fuel_capacity_l
         );
     }
 

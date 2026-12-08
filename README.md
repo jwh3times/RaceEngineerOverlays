@@ -13,9 +13,9 @@ for the budget, the stack decision, the measurements so far and the route to 1.0
 
 Early. The telemetry core is done: it reads iRacing's shared memory (about 1.2 µs per tick) and
 maps it onto a sim-agnostic model. The stack is chosen after a live spike on the rig: native
-Direct2D, one surface per monitor. There are no widgets yet. The next step is the route's first
-slice: the model's `player` becomes `driver`, and a car's lap position stops leaking iRacing's
-`-1` sentinel. reo's own tape format and recorder come after it.
+Direct2D, one surface per monitor. The model calls the person racing the driver, and a car not on
+the lap has no lap position (`None`), not iRacing's `-1` sentinel. There are no widgets yet. The
+next step is the route's second slice: reo's own tape format and recorder.
 
 ## The `reo` CLI
 
