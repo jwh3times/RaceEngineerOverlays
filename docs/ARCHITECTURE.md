@@ -170,6 +170,9 @@ replay keeps the session-info region length the sim reports (512 KiB, with the
 - Relative's times to the cars directly ahead and behind stay within 2 s. A car of another class
   almost level with the driver can get a time whose sign disagrees with its place in the order (by
   up to 0.33 s), because each class has its own estimated-time profile.
+- `reo check` counts 32,051 ticks with a car being lapped, almost all from the pace car, which sits
+  in its pit stall with a stuck lap count. Relative keeps the pace car in the order; the widget
+  (slice 4) is to filter it out by its driver entry (`DriverEntry::is_pace_car`).
 
 **The stack spike** (2026-12-04). It drew 13 Relative widgets on the rig against live iRacing,
 measured with PresentMon 2.6.0. Each figure is the change in the sim's mean frame time from the

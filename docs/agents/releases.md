@@ -30,3 +30,8 @@ the second time.
 ## Ask before bumping
 
 when ambiguous
+
+During the alpha (the `0.1.x` line), a route slice is build-level even when it adds a capability,
+per `docs/ARCHITECTURE.md`'s **Release stages**: the maintainer chose build over the evaluated
+minor for slice 2 (PR #70) and slice 3 (PR #73). Ask only for slice 8, which ends the alpha, a beta
+slice, or a change that breaks a driver's workflow.
