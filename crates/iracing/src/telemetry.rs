@@ -20,7 +20,7 @@ pub struct Handles {
     session_time_remain: Option<Var<f64>>,
     session_laps_remain: Option<Var<i32>>,
 
-    player_car_idx: Option<Var<i32>>,
+    driver_car_idx: Option<Var<i32>>,
     speed: Option<Var<f32>>,
     rpm: Option<Var<f32>>,
     gear: Option<Var<i32>>,
@@ -50,11 +50,13 @@ pub struct Handles {
     car_est_time: Option<Var<f32>>,
     car_last_lap: Option<Var<f32>>,
     car_best_lap: Option<Var<f32>>,
+    /// Car slots the sim publishes: the longest per-car variable.
+    car_slots: usize,
 }
 
 impl Handles {
     pub fn resolve(vars: &VarTable) -> Self {
-        Self {
+        let mut handles = Self {
             session_time: vars.handle("SessionTime"),
             session_num: vars.handle("SessionNum"),
             session_state: vars.handle("SessionState"),
@@ -62,7 +64,7 @@ impl Handles {
             session_time_remain: vars.handle("SessionTimeRemain"),
             session_laps_remain: vars.handle("SessionLapsRemainEx"),
 
-            player_car_idx: vars.handle("PlayerCarIdx"),
+            driver_car_idx: vars.handle("PlayerCarIdx"),
             speed: vars.handle("Speed"),
             rpm: vars.handle("RPM"),
             gear: vars.handle("Gear"),
@@ -92,7 +94,24 @@ impl Handles {
             car_est_time: vars.handle("CarIdxEstTime"),
             car_last_lap: vars.handle("CarIdxLastLapTime"),
             car_best_lap: vars.handle("CarIdxBestLapTime"),
-        }
+            car_slots: 0,
+        };
+        handles.car_slots = [
+            var_len(&handles.car_lap),
+            var_len(&handles.car_lap_completed),
+            var_len(&handles.car_lap_dist_pct),
+            var_len(&handles.car_position),
+            var_len(&handles.car_class_position),
+            var_len(&handles.car_on_pit_road),
+            var_len(&handles.car_surface),
+            var_len(&handles.car_est_time),
+            var_len(&handles.car_last_lap),
+            var_len(&handles.car_best_lap),
+        ]
+        .into_iter()
+        .max()
+        .unwrap_or(0);
+        handles
     }
 
     /// Writes `row` into `out`, reusing `out.cars`' allocation.
@@ -109,8 +128,8 @@ impl Handles {
         s.laps_remaining =
             get(&self.session_laps_remain, row).filter(|&l| (0..UNLIMITED_LAPS).contains(&l));
 
-        let p = &mut out.player;
-        p.car_idx = get(&self.player_car_idx, row).and_then(|i| u16::try_from(i).ok());
+        let p = &mut out.driver;
+        p.car_idx = get(&self.driver_car_idx, row).and_then(|i| u16::try_from(i).ok());
         p.speed = get(&self.speed, row).unwrap_or(0.0);
         p.rpm = get(&self.rpm, row).unwrap_or(0.0);
         p.gear = get(&self.gear, row).map_or(0, |g| g.clamp(-1, 127) as i8);
@@ -122,7 +141,7 @@ impl Handles {
         p.fuel_level = get(&self.fuel_level, row);
         p.fuel_fraction = get(&self.fuel_pct, row);
         p.lap = get(&self.lap, row).unwrap_or(0);
-        p.lap_dist_pct = get(&self.lap_dist_pct, row).unwrap_or(0.0);
+        p.lap_dist_pct = lap_fraction(get(&self.lap_dist_pct, row));
         p.lap_current_time = get(&self.lap_current, row).filter(|&t| t >= 0.0);
         p.lap_last_time = lap_time(get(&self.lap_last, row));
         p.lap_best_time = lap_time(get(&self.lap_best, row));
@@ -134,13 +153,12 @@ impl Handles {
         p.pit_limiter =
             get(&self.engine_warnings, row).is_some_and(|w| w & ENGINE_WARNING_PIT_LIMITER != 0);
 
-        let slots = self.car_lap_dist_pct.map_or(0, |v| v.count());
-        out.cars.resize_with(slots, CarTelemetry::default);
+        out.cars.resize_with(self.car_slots, CarTelemetry::default);
         for (i, car) in out.cars.iter_mut().enumerate() {
             car.idx = i as u16;
             car.lap = at(&self.car_lap, row, i).unwrap_or(0);
             car.laps_completed = at(&self.car_lap_completed, row, i).unwrap_or(0);
-            car.lap_dist_pct = at(&self.car_lap_dist_pct, row, i).unwrap_or(-1.0);
+            car.lap_dist_pct = lap_fraction(at(&self.car_lap_dist_pct, row, i));
             car.position = at(&self.car_position, row, i).and_then(position);
             car.class_position = at(&self.car_class_position, row, i).and_then(position);
             car.on_pit_road = at(&self.car_on_pit_road, row, i).unwrap_or(false);
@@ -150,6 +168,10 @@ impl Handles {
             car.best_lap_time = lap_time(at(&self.car_best_lap, row, i));
         }
     }
+}
+
+fn var_len<T: VarValue>(var: &Option<Var<T>>) -> usize {
+    var.as_ref().map_or(0, Var::count)
 }
 
 fn get<T: VarValue>(var: &Option<Var<T>>, row: &[u8]) -> Option<T> {
@@ -163,6 +185,11 @@ fn at<T: VarValue>(var: &Option<Var<T>>, row: &[u8], index: usize) -> Option<T> 
 /// iRacing uses -1 or 0 for "no lap time yet".
 fn lap_time(t: Option<f32>) -> Option<f32> {
     t.filter(|&t| t > 0.0)
+}
+
+/// iRacing uses -1 for a car that isn't on the lap (a slot not in the world).
+fn lap_fraction(f: Option<f32>) -> Option<f32> {
+    f.filter(|&f| f >= 0.0)
 }
 
 /// iRacing uses 0 for "no position yet".

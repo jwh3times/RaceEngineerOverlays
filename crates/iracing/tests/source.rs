@@ -66,36 +66,48 @@ fn image() -> Image {
     builder().build()
 }
 
+const VARS: [(&str, VarType, usize); 28] = [
+    ("SessionTime", VarType::Double, 1),
+    ("SessionNum", VarType::Int, 1),
+    ("SessionState", VarType::Int, 1),
+    ("SessionFlags", VarType::BitField, 1),
+    ("SessionTimeRemain", VarType::Double, 1),
+    ("SessionLapsRemainEx", VarType::Int, 1),
+    ("PlayerCarIdx", VarType::Int, 1),
+    ("Speed", VarType::Float, 1),
+    ("RPM", VarType::Float, 1),
+    ("Gear", VarType::Int, 1),
+    ("Throttle", VarType::Float, 1),
+    ("Brake", VarType::Float, 1),
+    ("Clutch", VarType::Float, 1),
+    ("SteeringWheelAngle", VarType::Float, 1),
+    ("FuelLevel", VarType::Float, 1),
+    ("Lap", VarType::Int, 1),
+    ("LapDistPct", VarType::Float, 1),
+    ("LapLastLapTime", VarType::Float, 1),
+    ("LapBestLapTime", VarType::Float, 1),
+    ("LapDeltaToBestLap", VarType::Float, 1),
+    ("LapDeltaToBestLap_OK", VarType::Bool, 1),
+    ("OnPitRoad", VarType::Bool, 1),
+    ("EngineWarnings", VarType::BitField, 1),
+    ("CarIdxLap", VarType::Int, CARS),
+    ("CarIdxLapDistPct", VarType::Float, CARS),
+    ("CarIdxPosition", VarType::Int, CARS),
+    ("CarIdxTrackSurface", VarType::Int, CARS),
+    ("CarIdxLastLapTime", VarType::Float, CARS),
+];
+
 fn builder() -> ImageBuilder {
-    ImageBuilder::new()
-        .var("SessionTime", VarType::Double, 1)
-        .var("SessionNum", VarType::Int, 1)
-        .var("SessionState", VarType::Int, 1)
-        .var("SessionFlags", VarType::BitField, 1)
-        .var("SessionTimeRemain", VarType::Double, 1)
-        .var("SessionLapsRemainEx", VarType::Int, 1)
-        .var("PlayerCarIdx", VarType::Int, 1)
-        .var("Speed", VarType::Float, 1)
-        .var("RPM", VarType::Float, 1)
-        .var("Gear", VarType::Int, 1)
-        .var("Throttle", VarType::Float, 1)
-        .var("Brake", VarType::Float, 1)
-        .var("Clutch", VarType::Float, 1)
-        .var("SteeringWheelAngle", VarType::Float, 1)
-        .var("FuelLevel", VarType::Float, 1)
-        .var("Lap", VarType::Int, 1)
-        .var("LapDistPct", VarType::Float, 1)
-        .var("LapLastLapTime", VarType::Float, 1)
-        .var("LapBestLapTime", VarType::Float, 1)
-        .var("LapDeltaToBestLap", VarType::Float, 1)
-        .var("LapDeltaToBestLap_OK", VarType::Bool, 1)
-        .var("OnPitRoad", VarType::Bool, 1)
-        .var("EngineWarnings", VarType::BitField, 1)
-        .var("CarIdxLap", VarType::Int, CARS)
-        .var("CarIdxLapDistPct", VarType::Float, CARS)
-        .var("CarIdxPosition", VarType::Int, CARS)
-        .var("CarIdxTrackSurface", VarType::Int, CARS)
-        .var("CarIdxLastLapTime", VarType::Float, CARS)
+    builder_without(&[])
+}
+
+/// The usual image, minus the variables in `omit`.
+fn builder_without(omit: &[&str]) -> ImageBuilder {
+    VARS.iter()
+        .filter(|(name, ..)| !omit.contains(name))
+        .fold(ImageBuilder::new(), |b, &(name, ty, count)| {
+            b.var(name, ty, count)
+        })
 }
 
 /// Thread-safe image the test can edit after handing it to the source.
@@ -154,8 +166,10 @@ fn race_tick(img: &mut Image) {
     img.set(0, "LapDeltaToBestLap", 0, -0.35f32);
     img.set(0, "LapDeltaToBestLap_OK", 0, true);
     img.set(0, "EngineWarnings", 0, 0x10u32);
+    // iRacing's empty slot: not in the world, lap fraction -1.
     for i in 0..CARS {
         img.set(0, "CarIdxTrackSurface", i, -1i32);
+        img.set(0, "CarIdxLapDistPct", i, -1.0f32);
     }
     img.set(0, "CarIdxTrackSurface", 3, 3i32);
     img.set(0, "CarIdxLapDistPct", 3, 0.5f32);
@@ -163,6 +177,7 @@ fn race_tick(img: &mut Image) {
     img.set(0, "CarIdxLap", 3, 8i32);
     img.set(0, "CarIdxLastLapTime", 3, 139.9f32);
     img.set(0, "CarIdxTrackSurface", 5, 1i32);
+    img.set(0, "CarIdxLapDistPct", 5, 0.0f32);
     img.set(0, "CarIdxPosition", 5, 0i32);
     img.set_session_info(SESSION_YAML, 4);
     img.set_tick(0, 900);
@@ -198,19 +213,20 @@ fn maps_a_tick_onto_the_model() {
     assert_eq!(t.session.time_remaining, None, "unlimited time is None");
     assert_eq!(t.session.laps_remaining, Some(12));
 
-    let p = &t.player;
+    let p = &t.driver;
     assert_eq!(p.car_idx, Some(3));
     assert_eq!((p.speed, p.rpm, p.gear), (55.5, 7200.0, 4));
     assert_eq!(p.clutch, 0.0, "fully engaged clutch is an unpressed pedal");
     assert_eq!(p.fuel_level, Some(42.0));
     assert_eq!(p.fuel_fraction, None, "var not published");
+    assert_eq!(p.lap_dist_pct, Some(0.5));
     assert_eq!(p.lap_last_time, None, "-1 means no lap yet");
     assert_eq!(p.lap_best_time, Some(138.2));
     assert_eq!(p.delta_to_best, Some(-0.35));
     assert!(p.pit_limiter);
 
     assert_eq!(t.cars.len(), CARS);
-    let me = t.player_car().unwrap();
+    let me = t.driver_car().unwrap();
     assert_eq!(me.idx, 3);
     assert_eq!(me.surface, TrackSurface::OnTrack);
     assert_eq!(me.position, Some(2));
@@ -218,6 +234,66 @@ fn maps_a_tick_onto_the_model() {
     assert_eq!(t.cars[5].surface, TrackSurface::InPitStall);
     assert_eq!(t.cars[5].position, None, "0 means unclassified");
     assert!(!t.cars[10].surface.is_in_world());
+}
+
+#[test]
+fn a_car_not_in_the_world_has_no_lap_fraction() {
+    let mem = Shared(Arc::new(Mutex::new(image())));
+    mem.edit(race_tick);
+    let mut t = Telemetry::default();
+    source(&mem).poll(Duration::ZERO, &mut t);
+
+    assert_eq!(t.cars[3].lap_dist_pct, Some(0.5));
+    assert_eq!(
+        t.cars[5].lap_dist_pct,
+        Some(0.0),
+        "on the line, in the pits"
+    );
+    assert_eq!(t.cars[10].lap_dist_pct, None, "-1 means not in the world");
+}
+
+#[test]
+fn the_drivers_negative_lap_fraction_is_none() {
+    let mem = Shared(Arc::new(Mutex::new(image())));
+    mem.edit(|img| {
+        race_tick(img);
+        img.set(0, "LapDistPct", 0, -1.0f32);
+    });
+    let mut t = Telemetry::default();
+    source(&mem).poll(Duration::ZERO, &mut t);
+
+    assert_eq!(t.driver.lap_dist_pct, None);
+}
+
+#[test]
+fn the_drivers_lap_fraction_is_none_when_unpublished() {
+    let mut img = builder_without(&["LapDistPct"]).build();
+    img.set(0, "PlayerCarIdx", 0, 3i32);
+    img.set_tick(0, 900);
+    let mem = Shared(Arc::new(Mutex::new(img)));
+    let mut t = Telemetry::default();
+    source(&mem).poll(Duration::ZERO, &mut t);
+
+    assert_eq!(t.driver.car_idx, Some(3), "the tick was read");
+    assert_eq!(t.driver.lap_dist_pct, None, "not the start line");
+}
+
+#[test]
+fn no_car_has_a_lap_fraction_when_unpublished() {
+    let mut img = builder_without(&["CarIdxLapDistPct"]).build();
+    img.set(0, "CarIdxTrackSurface", 3, 3i32);
+    img.set_tick(0, 900);
+    let mem = Shared(Arc::new(Mutex::new(img)));
+    let mut t = Telemetry::default();
+    source(&mem).poll(Duration::ZERO, &mut t);
+
+    assert_eq!(
+        t.cars.len(),
+        CARS,
+        "the other per-car variables give the slots"
+    );
+    assert_eq!(t.cars[3].surface, TrackSurface::OnTrack);
+    assert!(t.cars.iter().all(|c| c.lap_dist_pct.is_none()));
 }
 
 #[test]
@@ -242,16 +318,16 @@ fn parses_session_yaml_with_hostile_names() {
     assert_eq!(info.sessions[1].laps, Some(20));
     assert_eq!(info.sessions[1].duration, None);
 
-    assert_eq!(info.player_car_idx, Some(3));
-    assert_eq!(info.player_car.shift_rpm, Some(8100.0));
-    assert_eq!(info.player_car.fuel_capacity_l, Some(120.0));
+    assert_eq!(info.driver_car_idx, Some(3));
+    assert_eq!(info.driver_car.shift_rpm, Some(8100.0));
+    assert_eq!(info.driver_car.fuel_capacity_l, Some(120.0));
 
-    let pace = info.driver(0).unwrap();
+    let pace = info.entry(0).unwrap();
     assert!(pace.is_pace_car);
     assert_eq!(pace.abbrev_name, None);
     assert_eq!(pace.class.color, Some(0xffffff));
 
-    let me = info.driver(3).unwrap();
+    let me = info.entry(3).unwrap();
     assert_eq!(me.name, "Jürgen [CLUB] Müller");
     assert_eq!(me.team_name.as_deref(), Some("Team: Fast & Furious"));
     assert_eq!(me.car_number, "07");
