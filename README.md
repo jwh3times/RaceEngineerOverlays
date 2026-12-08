@@ -1,19 +1,21 @@
 # Race Engineer Overlays
 
-Fast, native sim-racing overlays: a Rust telemetry core, Direct2D widgets drawn in their own
-click-through windows, and a web-based settings app. iRacing comes first; Le Mans Ultimate, ACC and
-AMS2 follow behind the same model.
+Fast, native sim-racing overlays: a Rust telemetry core, and widgets drawn with Direct2D into one
+transparent overlay per monitor and arranged in an in-overlay edit mode. reo 1.0 is for iRacing; Le
+Mans Ultimate, ACC and AMS2 follow after it, behind the same model.
 
-The goal is overlays that cost the sim nothing you can measure on a triple-1440p rig: under 10% of
-one CPU core and under 80 MB while racing, with no garbage-collection stutter. See
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the stack decision, the measurements so far and
-the roadmap.
+The goal is overlays that cost the sim nothing you'd notice on a triple-1440p rig, with no
+garbage-collection stutter. reo holds a firm performance budget on frame time, CPU and memory,
+checked on the rig before every promoted release. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+for the budget, the stack decision, the measurements so far and the route to 1.0.
 
 ## Status
 
 Early. The telemetry core is done: it reads iRacing's shared memory (about 1.2 µs per tick) and
-maps it onto a sim-agnostic model. There are no widgets yet; the next steps are the telemetry
-service thread and the native overlay spike.
+maps it onto a sim-agnostic model. The stack is chosen after a live spike on the rig: native
+Direct2D, one surface per monitor. There are no widgets yet. The next step is the route's first
+slice: the model's `player` becomes `driver`, and a car's lap position stops leaking iRacing's
+`-1` sentinel. reo's own tape format and recorder come after it.
 
 ## The `reo` CLI
 

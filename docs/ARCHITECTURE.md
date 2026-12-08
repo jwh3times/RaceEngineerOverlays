@@ -3,47 +3,127 @@
 ## Goals, in priority order
 
 1. **Performance on a triple-1440p rig.** The overlay must not cost the sim frames
-   or add visible latency. Target: under 10% of one CPU core and under 80 MB while
-   racing, with no garbage-collection stutter in the overlays.
+   or add visible latency, and must never stutter from garbage collection. reo holds a firm
+   [performance budget](#performance-budget), checked on the rig before every promoted release.
 2. **Our own look.** A distinctive, themeable visual identity, not a stock toolkit.
-3. **Multi-sim from the start.** iRacing first, then Le Mans Ultimate, ACC and AMS2,
-   all behind one model.
+3. **Sim-agnostic from the start.** reo 1.0 is for iRacing only. Le Mans Ultimate, ACC and AMS2
+   come after it, behind the same model. Each field the model gains is checked on paper against
+   the [LMU research](research/lmu-shared-memory.md), so the model stays sim-agnostic before a
+   second sim exists.
 
-## Decision: hybrid stack (2026-11-25)
+## Decision: native stack (2026-11-25, confirmed 2026-12-04)
 
 ```
- sim adapters (Rust)           core (Rust)                 presentation
- ┌──────────────┐        ┌────────────────────┐     ┌──────────────────────────────┐
- │ iracing      │──┐     │ poll loop (60 Hz)  │     │ overlays: native Direct2D +  │
- │ lmu (later)  │──┼────▶│ derived state      │────▶│ DirectComposition, one       │
- │ acc (later)  │──┤     │ (gaps, fuel,       │     │ click-through window/widget  │
- │ ams2 (later) │──┘     │  relative, deltas) │     ├──────────────────────────────┤
- └──────────────┘        └────────────────────┘     │ settings app: Tauri + web UI │
-        ▲ reo-model: the only contract between      │ (forms, layout editor)       │
-          adapters and everything downstream        └──────────────────────────────┘
+ sim adapters            telemetry service              overlay
+ ┌───────────────┐       ┌───────────────────────┐      ┌──────────────────────────────┐
+ │ iracing       │──┐    │ wakes on the sim's    │      │ Direct2D + DirectWrite into  │
+ │ lmu, acc,     │  ├───▶│ data-ready signal     │─────▶│ one DirectComposition        │
+ │ ams2 (after   │──┘    │ per-tick snapshot +   │      │ surface per monitor, one     │
+ │ 1.0)          │       │ derived state (gap,   │      │ render thread, paced to each │
+ └───────────────┘       │ interval, class order,│      │ display; edit mode           │
+        ▲                │ fuel, histories)      │      └──────────────────────────────┘
+        │                └───────────────────────┘
+ reo-model: the only contract between adapters and everything downstream
 ```
 
-- **Overlays draw natively.** Each widget gets its own small click-through
-  window, which costs almost nothing natively; this is the main reason to avoid a
-  browser engine for the overlays. Widgets redraw only when their inputs change.
-  Only fast widgets (inputs, delta, radar) run at the display rate.
-- **Settings is a web app** (Tauri). It's forms-heavy and not on the hot path,
-  so CSS and hot reload win there. It's closed while racing.
-- **Themes and layouts are data files,** hot-reloaded, so the look can be
-  iterated without rebuilding.
-- **Alternatives considered:** Electron (what irDashies uses), Tauri for
-  everything, .NET WPF/Avalonia, Qt Quick, and immediate-mode GUIs. They were
-  rejected mainly on resource use (the web stacks) or on how hard it is to get a
-  polished custom look (immediate mode).
+- **Overlays draw natively, on one surface per monitor.** Every widget draws with Direct2D and
+  DirectWrite into one click-through window and DirectComposition surface per monitor, from a
+  single render thread. A live spike on the rig measured this against WebView2 and against a
+  window per widget, and it led on every measure
+  ([Native Direct2D or WebView2?](https://github.com/jwh3times/RaceEngineerOverlays/issues/28);
+  the numbers are [below](#measured-so-far)).
+- **Widgets redraw only when their inputs change.** The fast widgets (Inputs, Delta, Radar and
+  Track map) redraw at the sim's rate. Each surface draws only as fast as its display composes:
+  under sim GPU load, DWM composes some displays only every 4th to 40th vblank and discards the
+  frames in between
+  ([side-monitor frames](https://github.com/jwh3times/RaceEngineerOverlays/issues/45)).
+- **One process, event-driven**
+  ([telemetry service](https://github.com/jwh3times/RaceEngineerOverlays/issues/27)):
+  - **The service runs on a thread in the app** and blocks on the sim's data-ready signal. Nothing
+    polls on a timer, and nothing wakes while the sim publishes nothing.
+  - **One snapshot per tick.** It holds the tick's `Telemetry`, the current `Arc<SessionInfo>`, the
+    connection state, and derived state that is computed once for every widget.
+  - **Widgets always read the newest snapshot** through a lock-free hand-off, so a slow widget
+    can't back up the service.
+  - **Three threads:** the service, the render thread, and the session-YAML parser. All three run
+    below normal priority, and no process runs above normal.
+  - **Derived timing uses the sim's session time,** so a tape replays identically.
+- **The model holds only what the sim reports**
+  ([model fields](https://github.com/jwh3times/RaceEngineerOverlays/issues/30)). Anything worked
+  out over time (gap, interval, lap history, stints, positions gained) is derived state in the
+  service. A value only some sims have is an `Option` field on the shared structs, never a
+  per-sim struct.
+- **Configuration happens in edit mode,** in the overlay itself. Layouts, themes and profiles are
+  data files, hot-reloaded, so the look can be iterated without rebuilding.
+- **Streaming uses OBS Display Capture** of the monitors the overlays are on. It shows the native
+  surfaces with their transparency intact, so 1.0 has no localhost feed
+  ([OBS capture](https://github.com/jwh3times/RaceEngineerOverlays/issues/46)).
+- **Alternatives considered:**
+  - Rejected mainly on resource use: Electron (what irDashies uses), Tauri for everything, and
+    .NET WPF/Avalonia.
+  - Rejected on how hard a polished custom look is: Qt Quick and immediate-mode GUIs.
+  - WebView2 was measured live in the spike. It cost more frame time, about twice the CPU and four
+    to six times the memory.
+
+## Performance budget
+
+Set on 2026-12-04
+([performance budget](https://github.com/jwh3times/RaceEngineerOverlays/issues/44)).
+
+**The reference workload** is all 13 widgets, one of each, placed across the triples the way the
+maintainer races, in a live iRacing race with natural traffic. Each 0.x release is measured with
+the widgets it has.
+
+**The limits** are firm. Each is measured on the reference workload, against no-overlay baselines
+taken in the same run:
+
+| Measure | Limit |
+|---|---|
+| Sim frame time, mean | at most +0.5 ms |
+| Sim frame time, p99 | at most +1.0 ms above the baselines' p99 |
+| CPU, whole process tree | at most 75 % of one core |
+| Memory, private, whole process tree | at most 500 MB |
+| Frames presented but never shown | at most 10 % of presents per surface |
+| Priority | no process above normal |
+
+**How it's checked:**
+
+- `reo measure` runs two live natural-traffic runs of at least 10 minutes each before every
+  promoted release, and the worse run counts. It drives `reo-app` and PresentMon and reads reo's
+  own counters.
+- Each run records its conditions: refresh rates, G-SYNC, HAGS, Surround, the driver version, the
+  sim's settings, and the track, car and field size.
+- The churn workload, where every widget changes on every tick, is reported as a stress test. It
+  never gates a release.
+- There is no CI check.
+- A breach blocks promotion unless the maintainer waives it in the release notes, with the
+  measured numbers.
 
 ## Crates
 
-| Crate | Role |
-|---|---|
-| `crates/model` (`reo-model`) | Sim-agnostic types: `Telemetry` (per tick, reused), `SessionInfo` (rare, `Arc`), the `TelemetrySource` trait. SI units, `None` for "not provided". |
-| `crates/irsdk` (`reo-irsdk`) | iRacing shared-memory reader: header and variable table parsing, torn-read-safe row copies, typed `Var<T>` handles, the Windows mapping and event. Includes `testing::ImageBuilder` for synthetic images. |
-| `crates/iracing` (`reo-iracing`) | Adapter: maps SDK variables and session YAML onto `reo-model`; `IRacingSource` handles connecting and reconnecting, and decodes and parses each session-YAML revision on a worker thread it owns, so the poll only copies the text out of shared memory. |
-| `apps/reo-cli` (`reo`) | Developer CLI: `watch`, `vars`, `session` (live or from a tape) and `check` (runs a whole tape and reports timings and sanity statistics). |
+The convention: libraries go in `crates/<name>` as package `reo-<name>`, and binaries go in
+`apps/`. The table lists what exists today and what the route adds, from
+[the repository layout](https://github.com/jwh3times/RaceEngineerOverlays/issues/33).
+
+| Crate | Role | Lands in |
+|---|---|---|
+| `crates/model` (`reo-model`) | Sim-agnostic types: `Telemetry` (per tick, reused), `SessionInfo` (rare, `Arc`), the `TelemetrySource` trait. SI units, `None` for "not provided". | exists |
+| `crates/irsdk` (`reo-irsdk`) | iRacing shared-memory reader: header and variable table parsing, torn-read-safe row copies, typed `Var<T>` handles, the Windows mapping and event. Includes `testing::ImageBuilder` for synthetic images. | exists |
+| `crates/iracing` (`reo-iracing`) | Adapter: maps SDK variables and session YAML onto `reo-model`; `IRacingSource` handles connecting and reconnecting, and decodes and parses each session-YAML revision on a worker thread it owns, so the poll only copies the text out of shared memory. | exists |
+| `apps/reo-cli` (`reo`) | Developer CLI: `watch`, `vars`, `session` (live or from a tape) and `check` (runs a whole tape and reports timings and sanity statistics). Later `record` and `measure`. | exists |
+| `crates/tape` (`reo-tape`) | reo's tape format and recorder, and the read-only `.irdt` reader moved out of the CLI. Used by the app and the CLI. | slice 2 |
+| `crates/service` (`reo-service`) | The telemetry service: the per-tick snapshot, derived state and the latest-value hand-off. Depends only on `reo-model`, so `reo check` can test it against tapes. | slice 3 |
+| `crates/ui` (`reo-ui`) | Layout, text, the style table and themes on Direct2D and DirectWrite, and the `Widget` trait. Knows nothing of windows, monitors or sims, so a widget can be drawn offscreen in a test. | slice 4 |
+| `crates/overlay` (`reo-overlay`) | The runtime: one click-through window and DirectComposition surface per monitor, the render thread, pacing, placing widgets, and edit mode's mouse handling. Depends on `reo-ui`, never on a sim. | slice 4 |
+| `crates/widgets` (`reo-widgets`) | Every widget, one module each. Depends on `reo-model`, the service's snapshot and `reo-ui`; never on a sim crate or on `reo-overlay`. | slice 4 |
+| `apps/reo-app` | The end-user app: wires the adapter, service, runtime and widgets together. What the installer ships. Its exe name waits for the product name. | slice 4 |
+| `crates/lmudata`, `crates/lmu` | LMU's reader and adapter, mirroring iRacing's pair. | after 1.0 |
+| `crates/feed` | The optional localhost feed. | after 1.0 |
+
+The route also adds two folders. `data/` is for the data files reo ships: the car-to-manufacturer
+table, the default themes and layouts, and pit service times. `packaging/` is for Velopack's
+configuration and the pinned emblem pack version. The emblem pack itself goes in its own
+repository.
 
 ## Measured so far
 
@@ -68,19 +148,177 @@ replay keeps the session-info region length the sim reports (512 KiB, with the
     about 200 µs.
   - The decode and parse on the worker cost **mean 4.6 ms, max about 7.5 ms**.
 
-## Roadmap
+**The stack spike** (2026-12-04). It drew 13 Relative widgets on the rig against live iRacing,
+measured with PresentMon 2.6.0. Each figure is the change in the sim's mean frame time from the
+no-overlay baselines either side (9.6–10.8 ms), then CPU as a share of one core, then private
+memory:
 
-1. **Core (done):** iRacing reader, model, adapter, CLI, tape playback.
-2. **Telemetry service:** a dedicated thread that owns the source and publishes
-   snapshots to consumers (triple buffer or seqlock, no locks on the render
-   path). Add derived state: the Relative's time to each nearby car, a
-   class-aware standings sort, and fuel per lap.
-3. **Our own recorder and tape format,** so testing stops depending on irDashies'
-   `.irdt` format.
-4. **Native overlay spike:** one DirectComposition click-through window drawing
-   a delta bar and an input trace with Direct2D/DirectWrite. Measure the sim's
-   frame time with PresentMon on the rig.
-5. **Widget toolkit:** layout, text, theming from data files, hot reload.
-6. **First widgets:** relative, standings, inputs, delta, fuel.
-7. **Settings app** (Tauri): widget placement, themes, per-sim profiles.
-8. **Second sim:** Le Mans Ultimate, to prove the model holds up.
+| Configuration | Natural traffic (2 runs) | Churn, every widget every tick (2 runs) |
+|---|---|---|
+| **Native, surface per monitor** | +0.18–0.36 ms, 17–20 %, 120–121 MB | +0.53–0.63 ms, 50–51 %, 122–123 MB |
+| WebView2, surface per monitor | +0.39–0.44 ms, 39–48 %, 531–535 MB | +0.75–0.84 ms, 89–93 %, 741–748 MB |
+| Native, window per widget | +0.89–1.17 ms, 20–79 %, 121–122 MB | +1.22–2.15 ms, 59–99 %, 123–124 MB |
+
+- About 80 % of native's CPU is spent in `Present`, most of it on the sim's own display.
+- On three of the four displays, most overlay frames were never shown. DWM composed those
+  displays slowly under the sim's GPU load, which is why pacing is required.
+- The spike's code stays on its throwaway branch. The crates above are written fresh.
+
+## Route to 1.0
+
+reo 1.0 replaces Racelabs and iOverlay on the maintainer's triple-1440p rig for an iRacing race.
+It has the 13 widgets, installs and updates itself, is code-signed for other sim racers, and stays
+inside the [performance budget](#performance-budget). The route was charted on the
+[Direction: the route to reo 1.0](https://github.com/jwh3times/RaceEngineerOverlays/issues/21)
+map (2026-11-27 to 2026-12-07), which holds the decision behind each step.
+
+**How each slice is worked:**
+
+- Each slice goes through `/to-spec`, and also `/to-tickets` when it spans sessions, in the order
+  below.
+- An **Open** question settles first, in `/grill-with-docs` (or `/prototype`, where it says so),
+  before that slice's spec.
+- The model grows with the widgets. A model field lands with the first widget that reads it, and
+  there is no big-bang model change.
+
+### Release stages
+
+- **Alpha:** the `0.1.x` line, public and unsigned. It ends once a driver can install, update and
+  race with Relative and Standings. The slice that reaches that point runs the Bump command
+  (`docs/agents/releases.md`) to `0.2.0`.
+- **Beta:** from `0.2.0` to the last `0.x.y`, public and unsigned. Each widget slice opens the
+  next minor line with the Bump command.
+- **1.0:** the first official release, and the first one signed.
+- **One update channel** carries every install from alpha through beta to 1.0:
+  - Every merge to `main` mints a tagged prerelease, which the updater ignores.
+  - The maintainer promotes a release, after `reo measure` passes, when users should have it.
+  - Velopack offers only promoted releases.
+- **Release notes:** every promoted 0.x release's notes and the README's install section (written
+  in slice 6) say three things:
+  - reo is unsigned until 1.0, so SmartScreen asks for "More info → Run anyway";
+  - Smart App Control, where it is on, blocks reo, and turning it off is the user's decision;
+  - the attached `SHA256SUMS.txt` verifies the download.
+
+### Done
+
+- **Core:** the iRacing reader, the model, the adapter, the CLI and `.irdt` tape playback.
+- **Stack spike:** native against WebView2, measured live.
+
+### Alpha (`0.1.x`)
+
+1. **The model's Driver, and lap position without a sentinel.** This is the **first slice**, and
+   it is ready for `/to-spec`. It changes no behaviour except the sentinel fix.
+   - Rename `player`, `PlayerTelemetry` and `player_car_idx` to `driver`, `DriverTelemetry` and
+     `driver_car_idx`, matching **Driver** in `GLOSSARY.md`.
+   - Make each car's `lap_dist_pct` an `Option<f32>`. Today iRacing's `-1.0` leaks through,
+     against rule 1 in `AGENTS.md`.
+2. **reo's own tapes (`reo-tape`)**, as decided in
+   [the tape decision](https://github.com/jwh3times/RaceEngineerOverlays/issues/29). The service
+   and the first widgets are then tested against tapes recorded on the rig, not only irDashies' AI
+   race.
+   - **Format:** raw sim data (the SDK header, the variable table, every 60 Hz row, and each
+     session-YAML revision), with versioned, skippable records. Blocks of about a second are
+     compressed with zstd, and keyframes and an index let playback jump.
+   - **Recording:** `reo record`, live, or converting `.irdt` with `--tape <in>`.
+   - **Reading:** `--tape` replaces `--irdt`, and the format is detected from the file.
+   - **The `.irdt` reader** moves into the crate, read-only.
+   - **Git:** `.reo-tape` joins `.gitignore` and rule 7 in `AGENTS.md`.
+   - **Open:** tape privacy. What reo tells anyone who records a tape, since tapes carry driver
+     names and customer IDs.
+3. **The telemetry service (`reo-service`).** It holds:
+   - the per-tick snapshot, the latest-value hand-off and the connection state;
+   - session resets and sim time;
+   - the derived state Relative needs: on-track order and the time to each nearby car.
+
+   `reo check` runs the service over a whole tape.
+4. **The overlay runtime and Relative (`reo-ui`, `reo-overlay`, `reo-widgets`, `apps/reo-app`).**
+   - **`reo-ui`:** the `Widget` trait, layout, text and the style table.
+   - **`reo-overlay`:** one surface per monitor, the render thread, pacing, and below-normal
+     priority.
+   - **The first widget:** Relative, with the model fields it reads, placed from a layout data file
+     in `data/`.
+   - **Counters:** `reo-app` writes a summary line to its log about once a minute: frames presented
+     and shown per surface, CPU per thread, and private memory.
+   - **Open:** visual identity, settled with `/prototype`: the default theme, and the style table
+     that carries it. Also displays: placing widgets across the triples and on a single monitor.
+5. **`reo measure`.** The CLI subcommand that checks the [budget](#performance-budget). It must
+   come before the first promoted release.
+6. **Install and update.** This slice ends with the **first promoted alpha**.
+   - **Velopack:** its configuration in `packaging/`. The release workflow's `package` job runs
+     `vpk pack`, and its `Setup.exe`, portable zip and update packages replace the hand-built zip.
+   - **Promotion:** every merge mints a prerelease, and only promoted releases reach users.
+   - **Updates in `reo-app`:** a check at start-up and every few hours, never during a live session.
+     The download runs in the background and applies on restart, and a setting turns the checks
+     off. This is reo's only network call.
+   - **The README's install section.**
+   - **Open:** the product name. It becomes the end-user exe's name and Velopack's package ID,
+     which can't change once installs exist on the update channel.
+7. **Standings**, with the columns, sessions and rows decided in
+   [the Standings decision](https://github.com/jwh3times/RaceEngineerOverlays/issues/31).
+   - **Derived state:** class order, gap and interval, lap history, stints, pit-lane times,
+     positions gained and strength of field, plus the model fields Standings reads.
+   - **Emblems**
+     ([the emblem decision](https://github.com/jwh3times/RaceEngineerOverlays/issues/32)): the
+     car-to-manufacturer table in `data/`, the emblem pack in its own repository, pinned in
+     `packaging/`, and the user's own folder.
+8. **Edit mode.** This slice ends the alpha and runs the Bump command to `0.2.0`.
+   - **What it does:** move, resize, show and hide widgets, plus Standings' per-column settings.
+   - **What it saves:** layouts, themes and profiles as data files.
+   - **Preview:** placeholder data when no session is live.
+   - **Setup notes:** a streamer's Display Capture also picks up anything else on that monitor.
+   - **Open:**
+     - the layout and profile file format;
+     - where other drivers' preview data comes from (they have no tapes, and a shipped demo tape
+       needs driver names and customer IDs scrubbed);
+     - whether anything still needs a separate settings app.
+
+### Beta (`0.2.0` onwards)
+
+Each slice adds one widget, with its derived state and the model fields it reads, in the map's
+widget order:
+
+9. **Inputs** (a fast widget, drawn from the input history).
+10. **Delta** (a fast widget). It adds the `delta_to_*` fields.
+11. **Fuel**, with fuel per lap. **Open:** whether fuel per lap carries over from practice into
+    the race.
+12. **Flag**, with the per-car flags, including the new `FURLED` bit.
+13. **Blind spot**, for the driver, from iRacing's spotter indicator.
+14. **Radar** (a fast widget). It shows exact along-track distances around the driver's car, with
+    sides paired heuristically. It shows distances only when the camera is on another car.
+15. **Track map** (a fast widget). **Open:** how an outline is recorded from the driver's own laps
+    (heading and velocity, or latitude and longitude from `.ibt` files), stored and keyed, and
+    whether recorded outlines may be shared under the sims' terms.
+16. **Weather.** It shows current conditions and a short-range trend the service derives. No sim
+    gives a forecast, so it shows none.
+17. **Race incidents.** It shows the driver's own incidents, with their type and points, and
+    inferred events for other cars.
+18. **Pit strategy.** **Open:**
+    - how per-class tyre and fuel service times, which iRacing changes each season, are kept
+      current;
+    - how the pit window, the stops and the rejoin position are computed.
+19. **Setup cover**, driven by `setup_visible`.
+20. **Signing**, the last slice before 1.0
+    ([ADR 0003](adr/0003-azure-artifact-signing-from-1-0.md)).
+    - **Owner actions:** the Azure Artifact Signing account, identity validation, and its renewal
+      follow-up.
+    - **CI:** the `signing` environment and its OIDC federated credential, and
+      `vpk pack --azureTrustedSignFile`.
+    - **The check:** `Get-AuthenticodeSignature` checks every `.exe` before upload. Signing fails
+      closed.
+
+### 1.0
+
+- **The release:** run the Bump command to `1.0.0`, then promote a signed prerelease built after
+  slice 20.
+- **The bar:** it passes `reo measure` on the full reference workload.
+- **The notes:** the README and release notes drop the unsigned-download text.
+
+### After 1.0
+
+- **Other sims:** Le Mans Ultimate first (the research and the adapter decision are recorded, and
+  ADR 0002 is reserved for its layout), then ACC and AMS2.
+- **Streaming:** the localhost feed and per-widget stream pages.
+- **Spectating:** widgets that follow the car the camera is on, not the driver's own.
+- **Displays:** VR.
+- **Distribution:** the Microsoft Store and MSIX.
+- **Data no sim gives reo today:** a weather forecast, and Standings' Country column.

@@ -23,9 +23,10 @@
 - `GLOSSARY.md`: the project's domain language: sims, tapes, the widgets and configuration terms,
   each with the words to avoid. Update when a term is settled or renamed, or a widget is added;
   never for implementation detail.
-- `docs/ARCHITECTURE.md`: goals, the stack decision, the crates, the measured numbers and the
-  roadmap. Update when a crate is added or its role changes (`Cargo.toml` members), a measurement
-  is retaken, or a roadmap step lands.
+- `docs/ARCHITECTURE.md`: goals, the stack decision, the performance budget, the crates, the
+  measured numbers and the route to 1.0. Update when a crate is added or its role changes
+  (`Cargo.toml` members, and the table's "Lands in" column), a measurement is retaken, the budget
+  changes, or a slice of the route lands or moves.
 - `docs/adr/*.md`: architecture decision records, one decision each with the reason it was made.
   Add one when a decision is hard to reverse and would surprise a reader; supersede rather than
   rewrite.
