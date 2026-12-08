@@ -1,0 +1,22 @@
+[package]
+name = "reo-tape"
+description = "reo's tape format: record iRacing's raw shared-memory data and replay it, plus the read-only irDashies .irdt reader"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+jiff.workspace = true
+reo-irsdk.workspace = true
+reo-model.workspace = true
+thiserror.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+reo-iracing.workspace = true
+
+[lints]
+workspace = true

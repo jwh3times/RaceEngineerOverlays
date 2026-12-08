@@ -12,7 +12,7 @@ none
 ## Never-remove paths
 
 - `tapes/` — the local telemetry recordings; git ignores it, so nothing restores it.
-- `*.irdt` and `*.lmudt` recordings — captured from a real session, not regenerable.
+- `*.reo-tape`, `*.irdt` and `*.lmudt` recordings — captured from a real session, not regenerable.
 
 ## Dev stack
 

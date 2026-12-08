@@ -9,7 +9,10 @@ and in the scheduled review. These facts apply to this repository only.
   Windows-only. `windows` maps iRacing's shared memory and opens its data-valid event
   (`crates/irsdk/src/windows.rs`); `encoding_rs` decodes iRacing's Windows-1252 strings;
   `serde_yaml_ng` parses the session YAML (`crates/iracing/src/session.rs`); `thiserror` and
-  `anyhow` carry the errors; `clap` parses the `reo` CLI.
+  `anyhow` carry the errors; `clap` parses the `reo` CLI. `zstd` compresses and decompresses the
+  blocks of a `.reo-tape` (`crates/tape/src/writer.rs`, `reader.rs`), building libzstd from C
+  through `zstd-sys`; `jiff` gives the local time in a tape's default name
+  (`crates/tape/src/name.rs`, `apps/reo-cli/src/record.rs`); `ctrlc` stops `reo record`.
 - **Toolchain:** `rust-toolchain.toml` pins Rust 1.100, the same as `rust-version` in Cargo.toml
   (the MSRV). Dependabot does not bump it.
 - **Node 26** (`.nvmrc`) runs the repository scripts, which have no dependencies and no
@@ -54,7 +57,9 @@ and in the scheduled review. These facts apply to this repository only.
   `[workspace.lints]`.
 - `crates/irsdk/src/windows.rs` (windows), `crates/irsdk/src/layout.rs`,
   `crates/irsdk/src/client.rs` and `crates/irsdk/src/testing.rs` (encoding_rs),
-  `crates/iracing/src/session.rs` (serde_yaml_ng), `apps/reo-cli/src/main.rs` (clap, anyhow).
+  `crates/iracing/src/session.rs` (serde_yaml_ng), `apps/reo-cli/src/main.rs` (clap, anyhow),
+  `crates/tape/src/writer.rs` and `reader.rs` (zstd), `crates/tape/src/name.rs` and
+  `apps/reo-cli/src/record.rs` (jiff, ctrlc).
 - The `with:` inputs in `ci.yml` and `release.yml`.
 
 ## Grounding facts

@@ -14,20 +14,34 @@ for the budget, the stack decision, the measurements so far and the route to 1.0
 Early. The telemetry core is done: it reads iRacing's shared memory (about 1.2 µs per tick) and
 maps it onto a sim-agnostic model. The stack is chosen after a live spike on the rig: native
 Direct2D, one surface per monitor. The model calls the person racing the driver, and a car not on
-the lap has no lap position (`None`), not iRacing's `-1` sentinel. There are no widgets yet. The
-next step is the route's second slice: reo's own tape format and recorder.
+the lap has no lap position (`None`), not iRacing's `-1` sentinel. There are no widgets yet. reo
+records and replays its own tapes (`reo record`). The next step is the route's third slice: the
+telemetry service.
 
 ## The `reo` CLI
 
-A developer tool for inspecting telemetry, live from iRacing or from a recorded `.irdt` tape:
+A developer tool for recording and inspecting telemetry, live from iRacing or from a tape. A
+tape is reo's own `.reo-tape` or an irDashies `.irdt`; reo tells them apart from the file.
 
 ```bash
 reo watch                     # a running summary line, live from iRacing
-reo watch --irdt <tape> --speed 10
-reo vars --irdt <tape>        # every SDK variable with its current value
-reo session --raw --irdt <tape>
+reo watch --tape <tape> --speed 10
+reo vars --tape <tape>        # every SDK variable with its current value
+reo session --raw --tape <tape>
 reo check <tape>              # replay a whole tape and report timings and sanity statistics
+reo record                    # record a live iRacing run to tapes/, until Ctrl+C or the sim exits
+reo record --tape <tape>      # convert a tape to a .reo-tape, or re-write one cut off mid-recording
 ```
+
+`reo record` names a tape `tapes/<yyyy-mm-dd-hhmm>-<track>-<session type>.reo-tape`, or takes
+`--out <path>`, and never overwrites a file.
+
+### Tapes and privacy
+
+A tape holds iRacing's raw data: other drivers' names and iRacing customer IDs, your own customer
+ID, the session's IDs (enough to look the race up on iRacing) and your car setup. Nothing is
+removed. Keep your tapes to yourself: don't post them or attach them to issues. `reo record` says
+this every time it runs.
 
 Every merge to `main` publishes a GitHub Release with a Windows x64 zip containing `reo.exe`,
 `README.md`, `LICENSE`, `SECURITY.md` and the release notes as `RELEASE-NOTES.md`, plus
