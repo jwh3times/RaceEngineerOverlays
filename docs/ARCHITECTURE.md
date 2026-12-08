@@ -163,8 +163,8 @@ replay keeps the session-info region length the sim reports (512 KiB, with the
 **The telemetry service** (2026-12-08), on the same AI race (41 cars), release build:
 
 - The service's own share of a tick, timed around the derive and the publish apart from the
-  adapter's poll, over ten runs: **mean 1.1–1.6 µs, p50 0.9–1.5 µs, p99 2.2–3.2 µs**, max
-  140–470 µs. It allocates nothing per tick in steady state.
+  adapter's poll, over eleven runs: **mean 1.1–1.6 µs, p50 0.9–1.5 µs, p99 2.2–3.2 µs**, max
+  140–800 µs. It allocates nothing per tick in steady state.
 - `reo check` reports the same service results on the `.irdt` and on its `.reo-tape`: 36,000
   snapshots, one session reset, and Relative on every tick with up to 41 cars in the order.
 - Relative's times to the cars directly ahead and behind stay within 2 s. A car of another class

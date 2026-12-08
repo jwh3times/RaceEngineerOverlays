@@ -7,8 +7,8 @@
 - Repo root: `cargo clippy --workspace --all-targets --locked -- -D warnings`, only when `crates/`,
   `apps/`, `Cargo.toml`, `Cargo.lock` or `rust-toolchain.toml` changed.
 - Repo root: `cargo test --workspace --locked`, only when `crates/`, `apps/`, `Cargo.toml`,
-  `Cargo.lock` or `rust-toolchain.toml` changed (synthetic shared-memory images, never a running
-  sim).
+  `Cargo.lock` or `rust-toolchain.toml` changed (synthetic shared-memory images and model values,
+  never a running sim).
 - Repo root: `node scripts/sync-agents.mjs --check`, fixed by `node scripts/sync-agents.mjs`,
   committing both sides.
 - Repo root: `node scripts/check-skills.mjs`, fixed by re-running the install commands in the

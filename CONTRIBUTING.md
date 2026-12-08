@@ -15,8 +15,9 @@
    the repository scripts and docs (the first `node` block under "Commands" in AGENTS.md).
    Describe a user-visible change in a `changelog.d/` fragment, never in `CHANGELOG.md` itself
    ([changelog.d/README.md](changelog.d/README.md)).
-3. A bug fix needs a test that fails without it. Tests build synthetic shared-memory images
-   (`reo_irsdk::testing::ImageBuilder`) rather than reading a running sim or a recording.
+3. A bug fix needs a test that fails without it. Tests build synthetic data rather than reading a
+   running sim or a recording: shared-memory images (`reo_irsdk::testing::ImageBuilder`), and plain
+   model values above the adapter (rule 5 in AGENTS.md).
 
 ## License of contributions
 
