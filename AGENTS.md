@@ -73,6 +73,8 @@ Once a PR is open, read [docs/agents/merging.md](docs/agents/merging.md).
 - `crates/iracing`: iRacing adapter onto the model.
 - `crates/tape`: reo's tape format (`.reo-tape`), the recorder and the player, and the read-only
   irDashies `.irdt` reader. The CLI holds no format code.
+- `crates/service`: the telemetry service: one snapshot per sim tick, its derived state (Relative's
+  for now), and the lock-free hand-off to widgets. Depends only on `crates/model`.
 - `apps/reo-cli`: developer CLI (`reo`).
 - `docs/`: architecture and decisions; `docs/research/` holds dated research findings, and
   `docs/agents/` the settings the shared skills read.
@@ -94,7 +96,8 @@ Once a PR is open, read [docs/agents/merging.md](docs/agents/merging.md).
 3. **Shared memory is written by another process.** Only copy out of it; never hold references
    into it. Validate tick counts after copying.
 4. **`unsafe` needs a `// SAFETY:` comment** (enforced by clippy).
-5. **Tests use synthetic images** (`reo_irsdk::testing::ImageBuilder`). A regression test must
+5. **Tests use synthetic data:** shared-memory images from `reo_irsdk::testing::ImageBuilder`, and
+   plain model values above the adapter (`reo-service`'s scripted source). A regression test must
    fail without its fix: check that before trusting it.
 6. iRacing strings are Windows-1252, and its session YAML is not always valid YAML (unquoted
    names). Go through `reo_iracing::session::sanitize`.

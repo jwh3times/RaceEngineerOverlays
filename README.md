@@ -28,7 +28,7 @@ reo watch                     # a running summary line, live from iRacing
 reo watch --tape <tape> --speed 10
 reo vars --tape <tape>        # every SDK variable with its current value
 reo session --raw --tape <tape>
-reo check <tape>              # replay a whole tape and report timings and sanity statistics
+reo check <tape>              # replay a whole tape through the adapter and the telemetry service, and report timings and sanity statistics
 reo record                    # record a live iRacing run to tapes/, until Ctrl+C or the sim exits
 reo record --tape <tape>      # convert a tape to a .reo-tape, or re-write one cut off mid-recording
 ```

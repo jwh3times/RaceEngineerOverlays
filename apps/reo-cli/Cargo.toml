@@ -20,6 +20,7 @@ jiff = { workspace = true, features = ["tz-system", "tzdb-bundle-platform", "tzd
 reo-iracing.workspace = true
 reo-irsdk.workspace = true
 reo-model.workspace = true
+reo-service.workspace = true
 reo-tape.workspace = true
 
 [lints]
