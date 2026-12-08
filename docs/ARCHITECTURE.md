@@ -214,7 +214,7 @@ map (2026-11-27 to 2026-12-07), which holds the decision behind each step.
 ### Done
 
 - **Core:** the iRacing reader, the model, the adapter, the CLI and `.irdt` tape playback.
-- **reo's own tapes:** `reo-tape`, `reo record`, and `--tape` for either format (slice 2).
+- **The model's Driver, and lap position without a sentinel** (slice 1).
 - **Stack spike:** native against WebView2, measured live.
 
 ### Alpha (`0.1.x`)
@@ -237,8 +237,8 @@ map (2026-11-27 to 2026-12-07), which holds the decision behind each step.
      compressed with zstd, and keyframes and an index let playback jump.
    - **Recording:** `reo record`, live, or converting `.irdt` with `--tape <in>`.
    - **Reading:** `--tape` replaces `--irdt`, and the format is detected from the file.
-   - **The `.irdt` reader** moves into the crate, read-only.
-   - **Git:** `.reo-tape` joins `.gitignore` and rule 7 in `AGENTS.md`.
+   - **The `.irdt` reader** is in the crate, read-only.
+   - **Git:** `.reo-tape` is in `.gitignore` and rule 7 in `AGENTS.md`.
    - **Tape privacy** ([#62](https://github.com/jwh3times/RaceEngineerOverlays/issues/62)):
      tapes stay raw and local, with nothing redacted. Every `reo record` run prints what a tape
      holds and asks the recorder to keep it to themselves, with no prompt; `reo record --help`,

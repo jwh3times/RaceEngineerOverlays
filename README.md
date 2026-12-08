@@ -30,7 +30,7 @@ reo vars --tape <tape>        # every SDK variable with its current value
 reo session --raw --tape <tape>
 reo check <tape>              # replay a whole tape and report timings and sanity statistics
 reo record                    # record a live iRacing run to tapes/, until Ctrl+C or the sim exits
-reo record --tape <in.irdt>   # convert a tape to a .reo-tape
+reo record --tape <tape>      # convert a tape to a .reo-tape, or re-write one cut off mid-recording
 ```
 
 `reo record` names a tape `tapes/<yyyy-mm-dd-hhmm>-<track>-<session type>.reo-tape`, or takes
