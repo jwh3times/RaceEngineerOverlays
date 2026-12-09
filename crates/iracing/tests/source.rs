@@ -548,7 +548,7 @@ fn entries_with(drivers: &str) -> reo_model::SessionInfo {
     src.session().expect("session parsed").as_ref().clone()
 }
 
-fn licence_driver(car_idx: u16, lic_string: &str, lic_color: Option<&str>) -> String {
+fn license_driver(car_idx: u16, lic_string: &str, lic_color: Option<&str>) -> String {
     let color = lic_color.map_or(String::new(), |c| format!("   LicColor: {c}\n"));
     format!(
         " - CarIdx: {car_idx}\n   UserName: Driver {car_idx}\n   LicString: {lic_string}\n{color}"
@@ -557,7 +557,7 @@ fn licence_driver(car_idx: u16, lic_string: &str, lic_color: Option<&str>) -> St
 
 #[test]
 fn splits_a_rookie_licence_into_class_and_rating() {
-    let info = entries_with(&licence_driver(10, "R 0.00", Some("0xfc0706")));
+    let info = entries_with(&license_driver(10, "R 0.00", Some("0xfc0706")));
     let rookie = info.entry(10).unwrap();
     assert_eq!(rookie.license_class.as_deref(), Some("R"));
     assert_eq!(rookie.safety_rating, Some(0.0));
@@ -567,16 +567,17 @@ fn splits_a_rookie_licence_into_class_and_rating() {
 #[test]
 fn a_licence_that_does_not_parse_has_no_class_or_rating() {
     let drivers = [
-        licence_driver(10, "A", Some("0x0153db")),
-        licence_driver(11, "4.99", None),
-        licence_driver(12, "A four", None),
-        licence_driver(13, "A 4.99 extra", None),
-        licence_driver(14, "A1 4.99", None),
-        licence_driver(15, "A -1.00", None),
+        license_driver(10, "A", Some("0x0153db")),
+        license_driver(11, "4.99", None),
+        license_driver(12, "A four", None),
+        license_driver(13, "A 4.99 extra", None),
+        license_driver(14, "A1 4.99", None),
+        license_driver(15, "A -1.00", None),
+        license_driver(16, "A inf", None),
     ]
     .concat();
     let info = entries_with(&drivers);
-    for idx in 10..=15 {
+    for idx in 10..=16 {
         let d = info.entry(idx).unwrap();
         assert_eq!(
             (d.license_class.as_deref(), d.safety_rating),
@@ -593,10 +594,14 @@ fn a_licence_that_does_not_parse_has_no_class_or_rating() {
 
 #[test]
 fn a_missing_or_undefined_licence_colour_is_none() {
-    // iRacing writes `0xundefined` for AI drivers.
+    // iRacing writes `0xundefined` for some drivers, such as the player in an
+    // AI race.
     let drivers = [
-        licence_driver(10, "B 2.50", None),
-        licence_driver(11, "R 0.01", Some("0xundefined")),
+        license_driver(10, "B 2.50", None),
+        license_driver(11, "R 0.01", Some("0xundefined")),
+        license_driver(12, "C 3.00", Some("0x1000000")),
+        license_driver(13, "C 3.00", Some("0x1000000ff")),
+        license_driver(14, "C 3.00", Some("0xffffff")),
     ]
     .concat();
     let info = entries_with(&drivers);
@@ -604,5 +609,9 @@ fn a_missing_or_undefined_licence_colour_is_none() {
     assert_eq!(d.license_class.as_deref(), Some("B"));
     assert_eq!(d.safety_rating, Some(2.5));
     assert_eq!(d.license_color, None);
-    assert_eq!(info.entry(11).unwrap().license_color, None);
+    let color = |idx| info.entry(idx).unwrap().license_color;
+    assert_eq!(color(11), None);
+    assert_eq!(color(12), None, "past 0xFFFFFF");
+    assert_eq!(color(13), None, "past 32 bits");
+    assert_eq!(color(14), Some(0xffffff), "white is a colour");
 }
