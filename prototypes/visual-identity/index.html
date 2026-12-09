@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE (#64), throwaway: never merge to main.
+  Question: what does reo's default theme look like, and what must the style table carry?
+  Round 1 (?round=1): four structurally different Relative widgets, ?variant=A..D. A won the
+  structure; B is kept as an idea for a flat track map.
+  Round 2 (?round=2, the default): A's structure in three identities, ?variant=A1..A3, beside A.
+  A1..A3 share one renderer, so everything that differs between them is in the style table.
+  Switch with the arrow keys or the bottom bar. Each variant's style table shows live in the
+  side panel (S).
+  Only Direct2D/DirectWrite-cheap drawing: solid and alpha fills, rounded rects, linear
+  gradients, path geometry (skews, markers), Windows system fonts, and a 1 px offset text
+  shadow. No blur, no backdrop filters. View at 100% browser zoom and 100% Windows scaling
+  on a 1440p monitor to see the true pixel size.
+  All names and data are invented (AGENTS.md rule 7).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE: reo visual identity (#64)</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { font-family: "Segoe UI", sans-serif; background: #000; }
+  * { box-sizing: border-box; }
+
+  /* ---------- backdrops: what the widget sits over in the sim ---------- */
+  #stage { position: absolute; inset: 0; }
+  .bg-day   { background:
+      linear-gradient(180deg, #7fb7e8 0%, #c9e2f5 38%, #dfe6e8 41%, #8c9092 42%, #5d6163 70%, #1b1c1e 78%, #0d0d0e 100%); }
+  .bg-night { background:
+      linear-gradient(180deg, #05070d 0%, #0d1424 38%, #1a2233 41%, #2b2f36 42%, #1d2026 70%, #08090b 78%, #030304 100%); }
+  .bg-grey  { background: #7f7f7f; }
+  .bg-kerbs { background:
+      repeating-linear-gradient(115deg, #d8d8d8 0 38px, #c8102e 38px 76px); }
+
+  /* ---------- the widget's place on the centre monitor ---------- */
+  #widget { position: absolute; left: 58%; top: 52%; }
+
+  /* ---------- side panel: the live style table ---------- */
+  #panel { position: absolute; top: 0; right: 0; bottom: 0; width: 430px; overflow: auto;
+    background: #111; color: #cfd3d8; font: 12px/1.45 Consolas, monospace; padding: 14px 16px 80px;
+    border-left: 1px solid #333; }
+  #panel.hidden { display: none; }
+  #panel h2 { font: 600 13px "Segoe UI", sans-serif; color: #fff; margin: 0 0 4px; }
+  #panel p { font: 12px/1.45 "Segoe UI", sans-serif; color: #9aa0a6; margin: 0 0 10px; }
+  #panel pre { margin: 0; white-space: pre-wrap; }
+  #panel .k { color: #8ab4f8; } #panel .s { color: #a5d6a7; } #panel .n { color: #ffcc80; }
+
+  /* ---------- the prototype switcher (not part of any design) ---------- */
+  #bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 10;
+    display: flex; gap: 10px; align-items: center; padding: 7px 10px; border-radius: 999px;
+    background: #fff; color: #111; font: 13px "Segoe UI", sans-serif;
+    box-shadow: 0 4px 18px rgba(0,0,0,.45); border: 2px solid #ff00aa; white-space: nowrap; }
+  #bar button { font: inherit; border: 1px solid #bbb; background: #f4f4f4; border-radius: 999px;
+    padding: 3px 10px; cursor: pointer; }
+  #bar button.on { background: #111; color: #fff; border-color: #111; }
+  #bar .lbl { min-width: 200px; text-align: center; font-weight: 600; }
+  #bar .sep { width: 1px; height: 18px; background: #ccc; }
+  #tag { position: fixed; top: 8px; left: 10px; z-index: 10; font: 600 11px "Segoe UI", sans-serif;
+    color: #fff; background: #ff00aa; padding: 3px 8px; border-radius: 3px; }
+
+  .tnum { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div id="stage" class="bg-day"><div id="widget"></div></div>
+<div id="tag">PROTOTYPE #64: synthetic data, throwaway</div>
+<div id="panel"></div>
+<div id="bar">
+  <button id="prev" title="Previous variant (←)">◀</button>
+  <span class="lbl" id="vlabel"></span>
+  <button id="next" title="Next variant (→)">▶</button>
+  <span class="sep"></span>
+  <span>Round:</span>
+  <span id="roundsel"></span>
+  <span class="sep"></span>
+  <span>Backdrop (B):</span>
+  <span id="bgs"></span>
+  <span class="sep"></span>
+  <span>Rows:</span><span id="rowsel"></span>
+  <span class="sep"></span>
+  <button id="speed" title="Sim speed">1×</button>
+  <button id="pause" title="Pause (space)">❚❚</button>
+  <button id="tbl" title="Style table (S)">Style table</button>
+</div>
+
+<script>
+"use strict";
+// =====================================================================================
+// Synthetic race. Three classes, 24 cars, the driver in GT3. Lap times differ by class,
+// so prototypes lap the driver and the driver laps the slow end of GT3 traffic.
+// Time to a car is on the driver's own pace, as reo-service works it out.
+// =====================================================================================
+const CLASSES = {
+  GTP:  { name: "GTP",  color: 0xF2C230, lap: 95.0 },
+  LMP2: { name: "LMP2", color: 0x3FA7FF, lap: 101.0 },
+  GT3:  { name: "GT3",  color: 0xFF5FA2, lap: 109.0 },
+};
+const NAMES = ["Ada Kovac","Bram Oyelaran","Cleo Marchetti","Dmitri Vasquez","Elin Haugland",
+  "Farid Mensah","Greta Lindqvist","Hugo Tanaka","Ines Achterberg","Jonas Ferreira",
+  "Kaia Brennan","Luca Okonkwo","Mira Castellanos","Niko Rautio","Odette Pham",
+  "Pavel Ivers","Quinn Abernathy","Rosa Delacroix","Sami Halvorsen","Tomas Belcourt",
+  "Uma Raghunathan","Viktor Steen","Wren Takahashi","Yusuf Albrecht"];
+const LIC = ["A","B","C","D","R","P"];
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+const cars = [];
+const classPlan = ["GTP","GTP","GTP","GTP","GTP","GTP","LMP2","LMP2","LMP2","LMP2","LMP2","LMP2",
+  "GT3","GT3","GT3","GT3","GT3","GT3","GT3","GT3","GT3","GT3","GT3","GT3"];
+classPlan.forEach((c, i) => {
+  const name = NAMES[i];
+  const [first, last] = name.split(" ");
+  const lic = i % 7 === 0 ? "B" : i % 5 === 0 ? "C" : "A";
+  cars.push({
+    idx: i, cls: CLASSES[c], name, abbrev: first[0] + ". " + last,
+    num: String([1, 7, 23, 31, 44, 88, 5, 10, 18, 27, 52, 66, 3, 9, 14, 21, 33, 46, 57, 61, 72, 80, 91, 99][i]),
+    rating: Math.round(1400 + rnd() * 4200), lic, sr: (1 + rnd() * 3.99).toFixed(2),
+    k: 1 + (rnd() - 0.5) * 0.012,            // per-car pace spread
+    total: 6 + rnd() * 0.96 - (c === "GT3" && i > 20 ? 1 : 0), // laps run; two GT3s a lap down
+    pit: 0,                                  // seconds left on pit road
+    me: false,
+  });
+});
+const me = cars[15]; me.me = true; me.k = 1.0; me.total = 6.42;
+// Bunch the field: seconds from the driver on track at the start (positive ahead). GT3 traffic
+// within a few seconds, a GTP and an LMP2 closing from behind, the rest spread round the lap.
+const START_S = { 12: 0.7, 13: 2.1, 14: 3.6, 16: -1.0, 17: -2.4, 18: -4.9, 19: 6.8, 20: -8.5,
+  21: 11.0, 22: -13.5, 23: 18.0, 0: -6.0, 6: -3.5, 1: 9.0, 7: 24.0, 2: -21.0, 8: 33.0, 3: 44.0,
+  9: -30.0, 4: -40.0, 10: 52.0, 5: -48.0, 11: 15.0 };
+for (const [i, s] of Object.entries(START_S)) cars[i].total = me.total + s / me.cls.lap + (+i > 20 ? -1 : 0);
+cars[0].total += 1; cars[6].total += 1;   // the closing GTP and LMP2 are a lap up: they lap the driver
+me.name = "Jordan Reyes"; me.abbrev = "J. Reyes"; me.rating = 3120; me.lic = "A"; me.sr = "3.48";
+
+let simT = 0, speedMul = 1, paused = false, nextPit = 18;
+function step(dt) {
+  simT += dt;
+  for (const c of cars) {
+    let v = 1 / (c.cls.lap * c.k);
+    if (c.pit > 0) { v *= 0.32; c.pit -= dt; }
+    c.total += v * dt;
+  }
+  if (simT > nextPit) {               // send the nearest car ahead in to pit, now and then
+    nextPit = simT + 55;
+    const ahead = relative().filter(r => r.time > 0.8 && !r.car.me).sort((a, b) => a.time - b.time)[0];
+    if (ahead) ahead.car.pit = 26;
+  }
+}
+
+function relative() {
+  const out = [];
+  for (const c of cars) {
+    const d = c.total - me.total;
+    const laps = Math.round(d);
+    const w = d - laps;               // -0.5..0.5 lap, positive ahead
+    out.push({ car: c, w, laps, time: w * me.cls.lap });
+  }
+  out.sort((a, b) => b.w - a.w);      // farthest ahead first
+  return out;
+}
+
+function classPositions() {
+  const pos = new Map();
+  for (const key of Object.keys(CLASSES)) {
+    cars.filter(c => c.cls === CLASSES[key]).sort((a, b) => b.total - a.total)
+      .forEach((c, i) => pos.set(c, i + 1));
+  }
+  return pos;
+}
+
+let ROWS_EACH_SIDE = 3;
+function rows() {
+  const rel = relative();
+  const cpos = classPositions();
+  const mi = rel.findIndex(r => r.car.me);
+  const lo = Math.max(0, mi - ROWS_EACH_SIDE), hi = Math.min(rel.length, mi + ROWS_EACH_SIDE + 1);
+  return rel.slice(lo, hi).map(r => ({
+    ...r, classPos: cpos.get(r.car),
+    state: r.car.me ? "me" : r.car.pit > 0 ? "pit" : r.laps > 0 ? "lapping" : r.laps < 0 ? "lapped" : "same",
+  }));
+}
+
+// ---------- shared formatting (each variant decides which to use) ----------
+const hex = n => "#" + n.toString(16).padStart(6, "0");
+const rgba = (n, a) => `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+const t1 = s => Math.abs(s).toFixed(1);
+const signed = s => (s > 0 ? "−" : "+") + Math.abs(s).toFixed(1); // gap-to: ahead reads negative
+const irK = r => (r / 1000).toFixed(1) + "k";
+const sessionLine = () => {
+  const left = Math.max(0, 45 * 60 - simT - 13 * 60);
+  return `L${Math.floor(me.total) + 1}  ·  ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, "0")} left`;
+};
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+
+// =====================================================================================
+// The variants. Each has a style table (data only: what a theme file would hold) and a
+// render function that reads nothing but that table and the rows.
+// =====================================================================================
+const VARIANTS = {};
+
+// ---------- A: Timing slab. A dense flat table, column for column. ----------
+VARIANTS.A = {
+  name: "Timing slab",
+  idea: "A flat, dense table on one dark slab. Every row the same height, every field in a fixed column. The class shows as a 3 px bar and the number's colour; the driver's row is an amber band. Closest to what Racelabs and iOverlay users know, with less chrome.",
+  style: {
+    font: { family: "Bahnschrift SemiCondensed", weight: 600, size_px: 15, numbers: "tabular" },
+    metrics: { width_px: 352, row_height_px: 25, pad_x_px: 8, radius_px: 4, class_bar_px: 3, header_height_px: 20 },
+    colors: {
+      background: "#0C0E12D1", row_alt: "#FFFFFF08", text: "#E8EAED", muted: "#8A9099",
+      me_band: "#FFB00038", me_bar: "#FFB000",
+      lapping: "#FF7A66", lapped: "#6CB8FF", pit_alpha: 0.42,
+    },
+    class_color: "sim",            // use CarClass.color as given
+    license_chip: true, rating: "k",
+    time: { format: "abs", decimals: 1 },
+    columns: ["class_pos", "number", "name", "license", "rating", "time"],
+  },
+  render(R, s) {
+    const c = s.colors, m = s.metrics, f = s.font;
+    let h = `<div style="width:${m.width_px}px;background:${css8(c.background)};border-radius:${m.radius_px}px;overflow:hidden;
+      font:${f.weight} ${f.size_px}px '${f.family}';color:${c.text}" class="tnum">`;
+    h += `<div style="height:${m.header_height_px}px;display:flex;align-items:center;justify-content:space-between;padding:0 ${m.pad_x_px}px;
+      font-size:11px;letter-spacing:.12em;color:${c.muted};border-bottom:1px solid #FFFFFF14"><span>RELATIVE</span><span>${sessionLine()}</span></div>`;
+    R.forEach((r, i) => {
+      const car = r.car, cc = car.cls.color;
+      const nameCol = r.state === "lapping" ? c.lapping : r.state === "lapped" ? c.lapped : c.text;
+      const bg = r.state === "me" ? css8(c.me_band) : i % 2 ? css8(c.row_alt) : "transparent";
+      const op = r.state === "pit" ? c.pit_alpha : 1;
+      h += `<div style="position:relative;height:${m.row_height_px}px;display:flex;align-items:center;gap:8px;padding:0 ${m.pad_x_px}px 0 ${m.pad_x_px + 4}px;background:${bg}">
+        <div style="position:absolute;left:0;top:0;bottom:0;width:${r.state === "me" ? 4 : m.class_bar_px}px;background:${r.state === "me" ? c.me_bar : hex(cc)}"></div>
+        <span style="width:20px;text-align:right;color:${c.muted};opacity:${op}">${r.classPos}</span>
+        <span style="width:30px;text-align:center;color:${hex(cc)};opacity:${op}">#${car.num}</span>
+        <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:clip;color:${nameCol};opacity:${op}">${esc(car.name)}${r.state === "pit" ? ` <span style="font-size:11px;padding:0 4px;border:1px solid ${c.muted};border-radius:2px;color:${c.text}">PIT</span>` : ""}</span>
+        <span style="font-size:11px;padding:0 4px;border-radius:2px;background:${licColor(car.lic)};color:#fff;opacity:${op}">${car.lic} ${car.sr}</span>
+        <span style="width:34px;text-align:right;color:${c.muted};font-size:13px;opacity:${op}">${irK(car.rating)}</span>
+        <span style="width:38px;text-align:right;opacity:${op}">${r.state === "me" ? "" : t1(r.time)}</span>
+      </div>`;
+    });
+    return h + `</div>`;
+  },
+};
+
+// =====================================================================================
+// Round 2: A's structure (one slab, fixed columns) with three identities. One renderer
+// for all three: everything that differs lives in the style table, which is the test of
+// whether a style table can carry a whole look.
+// =====================================================================================
+function renderSlab(R, s) {
+  const c = s.colors, m = s.metrics, f = s.font, fn = s.font_numbers || f, hd = s.header;
+  const numFont = `font-family:'${fn.family}';font-weight:${fn.weight}`;
+  let h = `<div style="width:${m.width_px}px;background:${css8(c.background)};border-radius:${m.radius_px}px;
+    ${m.border_px ? `border:${m.border_px}px solid ${css8(c.border)};` : ""}font:${f.weight} ${f.size_px}px '${f.family}';color:${c.text}" class="tnum">`;
+  const glyph = hd.glyph === "pane"
+    ? `<span style="position:relative;display:inline-block;width:15px;height:11px">
+        <span style="position:absolute;left:0;top:0;width:10px;height:7px;border:1.5px solid ${c.text}"></span>
+        <span style="position:absolute;left:5px;top:4px;width:10px;height:7px;background:${c.me_fill}"></span></span>` : "";
+  h += `<div style="height:${m.header_height_px}px;display:flex;align-items:center;gap:7px;padding:0 ${m.pad_x_px}px;
+    font-size:11px;letter-spacing:${hd.tracking_em}em;color:${c.muted};${hd.rule ? `border-bottom:1px solid ${css8(c.rule)};` : ""}">
+    ${glyph}<span>${hd.title}</span><span style="margin-left:auto">${sessionLine()}</span></div>`;
+  R.forEach((r, i) => {
+    const car = r.car, cc = hex(car.cls.color), isMe = r.state === "me";
+    const op = r.state === "pit" ? c.pit_alpha : 1;
+    const filled = isMe && (s.me_row === "inverted" || s.me_row === "pane");
+    const txt = filled ? c.me_text : c.text, mut = filled ? c.me_text : c.muted;
+    let bg = "transparent";
+    if (isMe && s.me_row === "band") bg = css8(c.me_band);
+    else if (filled) bg = css8(c.me_fill);
+    else if (s.rows === "alternate" && i % 2) bg = css8(c.row_alt);
+    const rule = s.rows === "rules" && i > 0 && !filled ? `border-top:1px solid ${css8(c.rule)};` : "";
+    const ov = isMe && s.me_row === "pane" ? m.me_overhang_px : 0;
+    const shape = ov ? `border-radius:${m.me_radius_px}px;margin:0 ${-ov}px;` : "";
+    const nameCol = isMe ? (s.me_row === "bar" ? c.me_name : txt)
+      : r.state === "lapping" ? c.lapping : r.state === "lapped" ? c.lapped : txt;
+    h += `<div style="position:relative;height:${m.row_height_px}px;display:flex;align-items:center;gap:8px;
+      padding:0 ${m.pad_x_px + ov}px 0 ${m.pad_x_px + 4 + ov}px;background:${bg};${rule}${shape}">`;
+    if (isMe && s.me_row === "bar") h += `<div style="position:absolute;left:0;top:0;bottom:0;width:4px;background:${c.me_bar}"></div>`;
+    else if (s.class_marker === "edge_bar") h += `<div style="position:absolute;left:0;top:0;bottom:0;width:${m.class_marker_px}px;background:${cc}"></div>`;
+    h += `<span style="width:20px;text-align:right;color:${mut};opacity:${op}">${r.classPos}</span>`;
+    const numCol = s.number_color === "class" && !filled ? cc : txt;
+    if (s.class_marker === "number_tab")
+      h += `<span style="width:36px;display:flex;align-items:center;gap:5px;opacity:${op}"><span style="width:${m.class_marker_px}px;height:15px;background:${cc}"></span><span style="${numFont};color:${numCol}">${car.num}</span></span>`;
+    else if (s.class_marker === "chip")
+      h += `<span style="width:36px;display:flex;align-items:center;gap:5px;opacity:${op}"><span style="width:8px;height:8px;border-radius:2px;background:${cc};${filled ? `outline:1px solid ${c.me_text};` : ""}"></span><span style="${numFont};color:${numCol}">${car.num}</span></span>`;
+    else if (s.class_marker === "number_box")
+      h += `<span style="min-width:30px;height:18px;display:inline-flex;align-items:center;justify-content:center;border-radius:3px;padding:0 3px;background:${cc};color:#111;font-size:13px;${numFont};opacity:${op}">${car.num}</span>`;
+    else h += `<span style="width:30px;text-align:center;color:${numCol};opacity:${op}">#${car.num}</span>`;
+    h += `<span style="flex:1;white-space:nowrap;overflow:hidden;color:${nameCol};opacity:${op};${isMe && s.me_row === "bar" ? "font-weight:700;" : ""}">${esc(car.name)}${r.state === "pit"
+      ? ` <span style="font-size:11px;padding:0 4px;border:1px solid ${mut};border-radius:2px;color:${txt}">PIT</span>` : ""}</span>`;
+    if (s.license === "chip")
+      h += `<span style="font-size:11px;padding:0 4px;border-radius:2px;background:${licColor(car.lic)};color:#fff;opacity:${op}">${car.lic} ${car.sr}</span>`;
+    else if (s.license === "text")
+      h += `<span style="font-size:12px;color:${isMe ? txt : licColorText(car.lic)};opacity:${op}">${car.lic}<span style="color:${mut}"> ${car.sr}</span></span>`;
+    else if (s.license === "dot")
+      h += `<span style="display:flex;align-items:center;gap:4px;font-size:12px;color:${mut};opacity:${op}"><span style="width:7px;height:7px;border-radius:50%;background:${licColor(car.lic)}"></span>${car.sr}</span>`;
+    h += `<span style="width:34px;text-align:right;color:${mut};font-size:13px;opacity:${op}">${irK(car.rating)}</span>`;
+    h += `<span style="width:38px;text-align:right;${numFont};opacity:${op}">${isMe ? "" : t1(r.time)}</span></div>`;
+  });
+  return h + `</div>`;
+}
+
+VARIANTS.A1 = {
+  name: "Instrument",
+  idea: "A as a precision instrument. Square corners, a near-black slab and hairline rules in place of alternate rows. One accent, lime, is spent only on your row: a 4 px bar and your name. The class is a tab in front of the number. Licence is a coloured letter with no chip. Quiet until something matters.",
+  style: {
+    font: { family: "Bahnschrift", weight: 500, size_px: 15, numbers: "tabular" },
+    font_numbers: { family: "Bahnschrift SemiCondensed", weight: 600 },
+    metrics: { width_px: 344, row_height_px: 24, pad_x_px: 9, radius_px: 0, class_marker_px: 3, header_height_px: 22, border_px: 0 },
+    colors: {
+      background: "#050607E6", text: "#DDE3EA", muted: "#6E7781", rule: "#FFFFFF1A",
+      me_bar: "#C6FF3D", me_name: "#C6FF3D",
+      lapping: "#FF6A55", lapped: "#4FB3FF", pit_alpha: 0.4,
+    },
+    header: { title: "REL", tracking_em: 0.22, rule: true, glyph: "none" },
+    me_row: "bar", class_marker: "number_tab", number_color: "text", rows: "rules", license: "text",
+    class_color: "sim", rating: "k", time: { format: "abs", decimals: 1 },
+  },
+  render: renderSlab,
+};
+
+VARIANTS.A2 = {
+  name: "Daylight",
+  idea: "The bold one: a light slab with dark ink text, the opposite of every competitor. Your row is inverted to solid ink. The number sits in a box of its class colour, and licence shrinks to a dot. Judge it over Day and Kerbs, where it should win, and over Night, where it may glare.",
+  style: {
+    font: { family: "Segoe UI Variable Small", weight: 600, size_px: 14, numbers: "tabular" },
+    font_numbers: { family: "Bahnschrift SemiCondensed", weight: 700 },
+    metrics: { width_px: 346, row_height_px: 25, pad_x_px: 9, radius_px: 6, class_marker_px: 0, header_height_px: 21, border_px: 0 },
+    colors: {
+      background: "#F3F1ECEB", text: "#15181C", muted: "#6B7079", rule: "#0000001A", row_alt: "#0000000A",
+      me_fill: "#15181C", me_text: "#FFFFFF",
+      lapping: "#C9301A", lapped: "#1D63C4", pit_alpha: 0.4,
+    },
+    header: { title: "Relative", tracking_em: 0.02, rule: true, glyph: "none" },
+    me_row: "inverted", class_marker: "number_box", number_color: "text", rows: "alternate", license: "dot",
+    class_color: "sim", rating: "k", time: { format: "abs", decimals: 1 },
+  },
+  render: renderSlab,
+};
+
+VARIANTS.A3 = {
+  name: "reo panes",
+  idea: "The brand made into a widget. The icon is an outlined pane behind a filled amber one, so the slab is the brand's dark tile with a faint outline, and your row is the amber pane, sticking out past the slab's edges with dark text. The header carries the two-pane mark. Brand colours only: #12161B, #F4F6F8, #FFB020.",
+  style: {
+    font: { family: "Bahnschrift SemiCondensed", weight: 600, size_px: 15, numbers: "tabular" },
+    metrics: { width_px: 348, row_height_px: 25, pad_x_px: 8, radius_px: 3, class_marker_px: 0, header_height_px: 21,
+      border_px: 1, me_overhang_px: 5, me_radius_px: 3 },
+    colors: {
+      background: "#12161BDB", border: "#F4F6F82E", text: "#F4F6F8", muted: "#8B949E", rule: "#F4F6F814", row_alt: "#F4F6F806",
+      me_fill: "#FFB020", me_text: "#12161B",
+      lapping: "#FF7A66", lapped: "#6CB8FF", pit_alpha: 0.42,
+    },
+    header: { title: "RELATIVE", tracking_em: 0.12, rule: true, glyph: "pane" },
+    me_row: "pane", class_marker: "chip", number_color: "text", rows: "alternate", license: "chip",
+    class_color: "sim", rating: "k", time: { format: "abs", decimals: 1 },
+  },
+  render: renderSlab,
+};
+
+// ---------- B: Track ribbon. Spatial: distance on track is distance on screen. ----------
+VARIANTS.B = {
+  name: "Track ribbon",
+  idea: "No table. A vertical strip is the track around you: each car sits where it is in seconds, so a closing gap is something you see move, not a number you read. Labels hang off the strip and push apart when cars bunch. Text carries only the number, a short name and the time.",
+  style: {
+    font: { family: "Segoe UI Variable Display", weight: 600, size_px: 14, numbers: "tabular" },
+    metrics: { height_px: 340, window_s: 4.0, track_x_px: 18, track_width_px: 6, marker_px: 14, label_gap_px: 21, label_width_px: 210 },
+    colors: {
+      track: "#00000073", track_edge: "#FFFFFF40", tick: "#FFFFFF59",
+      label_bg: "#000000A6", text: "#FFFFFF", muted: "#B7BDC6", me: "#00E5A0",
+      lapping: "#FF8A73", lapped: "#7FC4FF", pit_alpha: 0.45,
+    },
+    text_shadow: { dx_px: 1, dy_px: 1, color: "#000000B3" },
+    class_color: "sim",
+    name_style: "abbrev",
+    time: { format: "abs", decimals: 1 },
+  },
+  render(R, s) {
+    const m = s.metrics, c = s.colors, f = s.font, sh = s.text_shadow;
+    const H = m.height_px, mid = H / 2, pxs = mid / m.window_s;
+    const shadow = `${sh.dx_px}px ${sh.dy_px}px 0 ${css8(sh.color)}`;
+    let h = `<div style="position:relative;width:${m.track_x_px + m.label_width_px + 40}px;height:${H}px;font:${f.weight} ${f.size_px}px '${f.family}';color:${c.text};text-shadow:${shadow}" class="tnum">`;
+    h += `<div style="position:absolute;left:${m.track_x_px - m.track_width_px / 2}px;top:0;width:${m.track_width_px}px;height:${H}px;background:${css8(c.track)};border-left:1px solid ${css8(c.track_edge)};border-right:1px solid ${css8(c.track_edge)};border-radius:3px"></div>`;
+    for (let sec = -m.window_s; sec <= m.window_s; sec++) {
+      const y = mid - sec * pxs;
+      h += `<div style="position:absolute;left:${m.track_x_px - 9}px;top:${y}px;width:${sec ? 6 : 18}px;height:1px;background:${css8(c.tick)}"></div>`;
+    }
+    // place markers, then push labels apart
+    // cars beyond the window are pinned to its ends, so the row count holds
+    const items = R.map(r => ({ r, y: mid - Math.max(-m.window_s, Math.min(m.window_s, r.time)) * pxs,
+      off: Math.abs(r.time) > m.window_s }));
+    const ly = items.map(it => it.y);
+    for (let pass = 0; pass < 8; pass++) for (let i = 1; i < ly.length; i++)
+      if (ly[i] - ly[i - 1] < m.label_gap_px) { const d = (m.label_gap_px - (ly[i] - ly[i - 1])) / 2; ly[i - 1] -= d; ly[i] += d; }
+    items.forEach((it, i) => {
+      const { r } = it, car = r.car, cc = car.cls.color;
+      const op = r.state === "pit" ? c.pit_alpha : 1;
+      const col = r.state === "me" ? c.me : r.state === "lapping" ? c.lapping : r.state === "lapped" ? c.lapped : c.text;
+      const mk = r.state === "me" ? m.marker_px + 4 : m.marker_px;
+      if (it.off) h += `<div style="position:absolute;left:${m.track_x_px - 6}px;top:${it.y - (r.time > 0 ? 14 : 0)}px;width:0;height:0;
+        border-left:6px solid transparent;border-right:6px solid transparent;${r.time > 0 ? "border-bottom" : "border-top"}:12px solid ${hex(cc)};opacity:${op}"></div>`;
+      else h += `<div style="position:absolute;left:${m.track_x_px - mk / 2}px;top:${it.y - mk / 2}px;width:${mk}px;height:${mk}px;border-radius:50%;
+        background:${r.state === "me" ? c.me : hex(cc)};border:2px solid ${r.state === "me" ? "#fff" : "#000"};opacity:${op}"></div>`;
+      const lx = m.track_x_px + 22;
+      h += `<svg style="position:absolute;left:${m.track_x_px + mk / 2}px;top:0;overflow:visible" width="1" height="1"><line x1="0" y1="${it.y}" x2="${lx - m.track_x_px - mk / 2}" y2="${ly[i]}" stroke="${css8(c.tick)}" stroke-width="1"/></svg>`;
+      h += `<div style="position:absolute;left:${lx}px;top:${ly[i] - 10}px;height:20px;display:flex;align-items:center;gap:7px;padding:0 7px 0 0;background:${css8(c.label_bg)};border-radius:10px;opacity:${op}">
+        <span style="min-width:30px;height:20px;line-height:20px;border-radius:10px;padding:0 6px;text-align:center;background:${hex(cc)};color:#000;text-shadow:none;font-size:12px">${car.num}</span>
+        <span style="color:${col};white-space:nowrap">${esc(r.state === "me" ? "YOU" : car.abbrev)}${r.state === "pit" ? " · PIT" : ""}</span>
+        <span style="color:${col};min-width:30px;text-align:right">${r.state === "me" ? "" : t1(r.time)}</span></div>`;
+    });
+    h += `<div style="position:absolute;left:${m.track_x_px + 22}px;top:-22px;font-size:11px;letter-spacing:.1em;color:${c.muted}">AHEAD ▲  ·  ${sessionLine()}</div>`;
+    h += `<div style="position:absolute;left:${m.track_x_px + 22}px;top:${H + 6}px;font-size:11px;letter-spacing:.1em;color:${c.muted}">BEHIND ▼</div>`;
+    return h + `</div>`;
+  },
+};
+
+// ---------- C: Floating chips. No panel: every car is its own pill over the sim. ----------
+VARIANTS.C = {
+  name: "Floating chips",
+  idea: "No slab at all. Each car is a separate translucent pill, so the sim shows between rows. Hierarchy is number and time, both large; the name is secondary. The driver's row is inverted, white with dark text. Licence and iRating shrink to a thin licence-coloured underline and a small figure.",
+  style: {
+    font: { family: "Segoe UI Variable Text", weight: 600, size_px: 14, numbers: "tabular" },
+    font_numbers: { family: "Bahnschrift", weight: 700, size_px: 17 },
+    metrics: { width_px: 300, row_height_px: 28, row_gap_px: 3, radius_px: 14, badge_px: 24, underline_px: 2 },
+    colors: {
+      chip: "#101317A6", text: "#FFFFFF", muted: "#C3C8CF",
+      me_chip: "#FFFFFFF0", me_text: "#0B0D10",
+      lapping: "#FF8A73", lapped: "#7FC4FF", pit_alpha: 0.45,
+    },
+    text_shadow: { dx_px: 0, dy_px: 1, color: "#00000099" },
+    class_color: "sim",
+    lap_marker: "arrow",           // ▲ lapping you, ▼ being lapped
+    time: { format: "abs", decimals: 1 },
+  },
+  render(R, s) {
+    const m = s.metrics, c = s.colors, f = s.font, fn = s.font_numbers, sh = s.text_shadow;
+    const shadow = `${sh.dx_px}px ${sh.dy_px}px 0 ${css8(sh.color)}`;
+    let h = `<div style="width:${m.width_px}px;display:flex;flex-direction:column;gap:${m.row_gap_px}px;font:${f.weight} ${f.size_px}px '${f.family}'" class="tnum">`;
+    h += `<div style="font:600 11px '${f.family}';letter-spacing:.1em;color:#fff;text-shadow:${shadow};padding:0 0 2px 10px">${sessionLine()}</div>`;
+    R.forEach(r => {
+      const car = r.car, cc = car.cls.color, isMe = r.state === "me";
+      const op = r.state === "pit" ? c.pit_alpha : 1;
+      const tcol = isMe ? c.me_text : r.state === "lapping" ? c.lapping : r.state === "lapped" ? c.lapped : c.text;
+      const arrow = r.state === "lapping" ? "▲ " : r.state === "lapped" ? "▼ " : "";
+      h += `<div style="height:${m.row_height_px}px;border-radius:${m.radius_px}px;display:flex;align-items:center;gap:8px;padding:0 12px 0 2px;
+        background:${css8(isMe ? c.me_chip : c.chip)};color:${tcol};text-shadow:${isMe ? "none" : shadow};opacity:${op}">
+        <span style="width:${m.badge_px}px;height:${m.badge_px}px;border-radius:50%;background:${hex(cc)};color:#000;text-shadow:none;
+          display:flex;align-items:center;justify-content:center;font:${fn.weight} 12px '${fn.family}'">${car.num}</span>
+        <span style="flex:1;white-space:nowrap;overflow:hidden;line-height:1.1">
+          <span style="border-bottom:${m.underline_px}px solid ${licColor(car.lic)};padding-bottom:1px">${esc(isMe ? car.name : car.abbrev)}</span>
+          <span style="font-size:11px;color:${isMe ? "#555" : c.muted};margin-left:5px">${irK(car.rating)}</span>
+          ${r.state === "pit" ? `<span style="font-size:11px;margin-left:5px">PIT</span>` : ""}
+        </span>
+        <span style="font:${fn.weight} ${fn.size_px}px '${fn.family}';min-width:44px;text-align:right">${isMe ? "" : arrow + t1(r.time)}</span>
+      </div>`;
+    });
+    return h + `</div>`;
+  },
+};
+
+// ---------- D: Broadcast. TV graphics: skewed blocks, a hero row, gaps as bars. ----------
+VARIANTS.D = {
+  name: "Broadcast",
+  idea: "TV-graphics language: skewed blocks, condensed uppercase, and the driver's row as a larger hero row that names the car ahead and behind. Other rows are compact, split into AHEAD and BEHIND groups. Each gap has a bar as well as a figure, so 0.4 s and 2.4 s look different at a glance. Times are signed, gap-to style.",
+  style: {
+    font: { family: "Bahnschrift Condensed", weight: 700, size_px: 15, case: "upper", numbers: "tabular" },
+    metrics: { width_px: 330, row_height_px: 22, hero_height_px: 40, skew_deg: -12, row_gap_px: 2, bar_max_s: 3.0, bar_height_px: 3 },
+    colors: {
+      block: "#141821E6", block_alt: "#1C2230E6", text: "#F5F7FA", muted: "#9AA3B2",
+      hero: "#E10600", hero_text: "#FFFFFF", group_label: "#FFFFFFB3",
+      bar: "#FFFFFF8C", lapping: "#FF8A73", lapped: "#7FC4FF", pit_alpha: 0.42,
+    },
+    class_color: "sim",
+    class_tab: "name",             // class tab shows the class name, not just a colour
+    time: { format: "signed_gap", decimals: 1 },
+  },
+  render(R, s) {
+    const m = s.metrics, c = s.colors, f = s.font;
+    const skew = `transform:skewX(${m.skew_deg}deg)`, unskew = `transform:skewX(${-m.skew_deg}deg)`;
+    const mi = R.findIndex(r => r.state === "me");
+    const ahead = R.slice(0, mi), behind = R.slice(mi + 1), meR = R[mi];
+    const row = (r, i) => {
+      const car = r.car, cc = car.cls.color, op = r.state === "pit" ? c.pit_alpha : 1;
+      const tcol = r.state === "lapping" ? c.lapping : r.state === "lapped" ? c.lapped : c.text;
+      const bw = Math.min(1, Math.abs(r.time) / m.bar_max_s) * 70;
+      return `<div style="height:${m.row_height_px}px;${skew};background:${css8(i % 2 ? c.block_alt : c.block)};display:flex;align-items:stretch;opacity:${op}">
+        <span style="width:46px;background:${hex(cc)};color:#000;font-size:11px;display:flex;align-items:center;justify-content:center"><span style="${unskew}">${car.cls.name}</span></span>
+        <span style="flex:1;display:flex;align-items:center;gap:8px;padding:0 8px;${unskew};color:${tcol}">
+          <span style="width:18px;color:${c.muted}">P${r.classPos}</span>
+          <span style="width:26px">${car.num}</span>
+          <span style="flex:1;white-space:nowrap;overflow:hidden">${esc(car.name.split(" ")[1])}${r.state === "pit" ? " · PIT" : ""}</span>
+          <span style="width:74px;position:relative;height:100%;display:flex;align-items:center;justify-content:flex-end">
+            <span style="position:absolute;left:0;bottom:3px;width:${bw}px;height:${m.bar_height_px}px;background:${css8(c.bar)}"></span>
+            <span>${signed(r.time)}</span></span>
+        </span></div>`;
+    };
+    const label = t => `<div style="font-size:11px;letter-spacing:.18em;color:${css8(c.group_label)};padding:3px 0 1px 14px;text-shadow:1px 1px 0 #000">${t}</div>`;
+    const near = (list, pick) => list.length ? pick(list) : null;
+    const a1 = near(ahead, l => l[l.length - 1]), b1 = near(behind, l => l[0]);
+    let h = `<div style="width:${m.width_px}px;font:${f.weight} ${f.size_px}px '${f.family}';text-transform:uppercase;display:flex;flex-direction:column;gap:${m.row_gap_px}px" class="tnum">`;
+    h += label("AHEAD") + ahead.map(row).join("");
+    h += `<div style="height:${m.hero_height_px}px;${skew};background:${c.hero};color:${c.hero_text};display:flex;align-items:center;margin:3px -6px">
+      <span style="${unskew};display:flex;align-items:center;gap:10px;padding:0 14px;width:100%">
+        <span style="font-size:24px">${meR.car.num}</span>
+        <span style="flex:1;line-height:1.05">${esc(meR.car.name)}<br><span style="font-size:11px;opacity:.85;letter-spacing:.08em">P${meR.classPos} ${meR.car.cls.name}  ·  ${sessionLine()}</span></span>
+        <span style="text-align:right;line-height:1.1;font-size:13px">${a1 ? "▲ " + t1(a1.time) : ""}<br>${b1 ? "▼ " + t1(b1.time) : ""}</span>
+      </span></div>`;
+    h += behind.map(row).join("") + label("BEHIND");
+    return h + `</div>`;
+  },
+};
+
+// ---------- helpers the renderers share ----------
+// lighter licence colours, for licence letters drawn as text on a dark slab
+function licColorText(l) { return { A: "#6C9BFF", B: "#45E047", C: "#FFF15A", D: "#FFA65C", R: "#FF6A5F", P: "#A8A8A8" }[l]; }
+function licColor(l) { return { A: "#0153DB", B: "#00C702", C: "#FEEC04", D: "#FC8A27", R: "#E1251B", P: "#5A5A5A" }[l]; }
+// "#RRGGBBAA" → rgba(); a style table stores colours with alpha the way a theme file would
+function css8(s) {
+  if (typeof s !== "string" || s.length !== 9) return s;
+  const n = parseInt(s.slice(1, 7), 16), a = parseInt(s.slice(7, 9), 16) / 255;
+  return rgba(n, a.toFixed(3));
+}
+
+// =====================================================================================
+// Shell: switcher, backdrops, the style table panel, the frame loop.
+// =====================================================================================
+// Round 1: four structures (A won the structure). Round 2: A's structure, three identities.
+const ROUNDS = { 1: ["A", "B", "C", "D"], 2: ["A", "A1", "A2", "A3"] };
+const BGS = { day: "Day", night: "Night", grey: "Grey", kerbs: "Kerbs" };
+const params = new URLSearchParams(location.search);
+let round = ROUNDS[params.get("round")] ? params.get("round") : "2";
+let variant = params.get("variant") || ROUNDS[round][0];
+if (!ROUNDS[round].includes(variant)) {
+  const r = Object.keys(ROUNDS).find(k => ROUNDS[k].includes(variant));
+  if (r) round = r; else variant = ROUNDS[round][0];
+}
+let KEYS = ROUNDS[round];
+let bg = BGS[params.get("bg")] ? params.get("bg") : "day";
+let showPanel = params.get("table") !== "0";
+
+function syncUrl() {
+  const p = new URLSearchParams({ round, variant, bg, table: showPanel ? "1" : "0" });
+  history.replaceState(null, "", "?" + p);
+}
+function setVariant(v) { variant = v; syncUrl(); drawPanel(); drawBar(); }
+function setRound(r) { round = r; KEYS = ROUNDS[r]; setVariant(KEYS.includes(variant) ? variant : KEYS[0]); }
+function cycle(d) { setVariant(KEYS[(KEYS.indexOf(variant) + d + KEYS.length) % KEYS.length]); }
+
+function drawBar() {
+  document.getElementById("vlabel").textContent = `${variant} (${VARIANTS[variant].name})`;
+  document.getElementById("roundsel").innerHTML = Object.keys(ROUNDS)
+    .map(k => `<button data-round="${k}" class="${k === round ? "on" : ""}">${k}</button>`).join(" ");
+  document.getElementById("bgs").innerHTML = Object.entries(BGS)
+    .map(([k, n]) => `<button data-bg="${k}" class="${k === bg ? "on" : ""}">${n}</button>`).join(" ");
+  document.getElementById("rowsel").innerHTML = [2, 3, 4]
+    .map(n => `<button data-rows="${n}" class="${n === ROWS_EACH_SIDE ? "on" : ""}">${n * 2 + 1}</button>`).join(" ");
+  document.getElementById("tbl").classList.toggle("on", showPanel);
+  document.getElementById("stage").className = "bg-" + bg;
+}
+function drawPanel() {
+  const p = document.getElementById("panel");
+  p.classList.toggle("hidden", !showPanel);
+  const V = VARIANTS[variant];
+  const json = JSON.stringify(V.style, null, 2)
+    .replace(/"([a-z_]+)":/g, '<span class="k">"$1"</span>:')
+    .replace(/: "([^"]*)"/g, ': <span class="s">"$1"</span>')
+    .replace(/: (-?[0-9.]+)/g, ': <span class="n">$1</span>');
+  p.innerHTML = `<h2>${variant}: ${V.name}</h2><p>${V.idea}</p>
+    <p>The style table below is everything this variant reads. It's the shape a theme file would take.</p><pre>${json}</pre>`;
+}
+
+document.getElementById("prev").onclick = () => cycle(-1);
+document.getElementById("next").onclick = () => cycle(1);
+document.getElementById("bar").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.round) setRound(b.dataset.round);
+  if (b.dataset.bg) { bg = b.dataset.bg; syncUrl(); drawBar(); }
+  if (b.dataset.rows) { ROWS_EACH_SIDE = +b.dataset.rows; drawBar(); }
+});
+document.getElementById("speed").onclick = e => { speedMul = speedMul === 1 ? 4 : 1; e.target.textContent = speedMul + "×"; };
+document.getElementById("pause").onclick = e => { paused = !paused; e.target.textContent = paused ? "▶" : "❚❚"; };
+document.getElementById("tbl").onclick = () => { showPanel = !showPanel; syncUrl(); drawPanel(); drawBar(); };
+addEventListener("keydown", e => {
+  const t = e.target;
+  if (t.closest && t.closest("input, textarea, [contenteditable]")) return;
+  if (e.key === "ArrowLeft") cycle(-1);
+  else if (e.key === "ArrowRight") cycle(1);
+  else if (e.key === "b" || e.key === "B") { const k = Object.keys(BGS); bg = k[(k.indexOf(bg) + 1) % k.length]; syncUrl(); drawBar(); }
+  else if (e.key === "s" || e.key === "S") document.getElementById("tbl").click();
+  else if (e.key === " ") { e.preventDefault(); document.getElementById("pause").click(); }
+});
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!paused) step(dt * speedMul);
+  const V = VARIANTS[variant];
+  document.getElementById("widget").innerHTML = V.render(rows(), V.style);
+  requestAnimationFrame(frame);
+}
+syncUrl(); drawBar(); drawPanel(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
