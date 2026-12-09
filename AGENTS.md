@@ -25,6 +25,7 @@ cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo fmt --all                             # CI runs `cargo fmt --all --check`
 cargo build --release --locked -p reo-cli
+cargo build --release --locked -p reo-app   # the overlay app, target/release/reo-app.exe
 
 # Validate the core against a recorded race (no sim needed). A tape is a
 # .reo-tape or an irDashies .irdt; the format is detected from the file.
@@ -34,9 +35,14 @@ target/release/reo vars  --tape <tape>      # every variable with its current va
 target/release/reo session --raw --tape <tape>
 target/release/reo record --tape tapes/ai-race-10min.irdt   # convert to a .reo-tape in tapes/
 
+# Draw the overlay from a tape over the desktop (--tape and --speed are hidden
+# developer flags); Ctrl+C stops it
+target/release/reo-app --tape tapes/ai-race-10min.irdt --speed 4
+
 # Live (iRacing running)
 target/release/reo watch
 target/release/reo record                   # record to tapes/; Ctrl+C or the sim exiting stops it
+target/release/reo-app                      # waits for iRacing and draws over it; Ctrl+C stops it
 ```
 
 `rust-toolchain.toml` pins the compiler (Rust 1.100, the same as `rust-version` in `Cargo.toml`);
@@ -74,7 +80,20 @@ Once a PR is open, read [docs/agents/merging.md](docs/agents/merging.md).
 - `crates/tape`: reo's tape format (`.reo-tape`), the recorder and the player, and the read-only
   irDashies `.irdt` reader. The CLI holds no format code.
 - `crates/service`: the telemetry service: one snapshot per sim tick, its derived state (Relative's
-  for now), and the lock-free hand-off to widgets. Depends only on `crates/model`.
+  for now), and the lock-free hand-off to widgets. Depends only on `crates/model`. Its public
+  `testing` module holds a scripted `TelemetrySource` and model-value builders, for the service's
+  and the widgets' tests.
+- `crates/ui`: the drawing layer: the style table (`Style`, carrying the theme), the `Widget`
+  trait, and a Direct2D and DirectWrite `Canvas`, with an `Offscreen` target on WARP for tests.
+  Knows nothing of windows, monitors or sims.
+- `crates/widgets`: the widgets, one module each (Relative so far): each builds a view from the
+  service's `Snapshot` and draws it with `crates/ui`. Never depends on a sim crate or on
+  `crates/overlay`.
+- `crates/overlay`: the overlay runtime: click-through windows and DirectComposition surfaces, and
+  the render thread, woken by the service and paced by each swap chain. Depends on `crates/ui`,
+  never on a sim.
+- `apps/reo-app`: the end-user app (`reo-app`): wires the adapter (or a tape, for development),
+  the service, the overlay runtime and the widgets together.
 - `apps/reo-cli`: developer CLI (`reo`).
 - `docs/`: architecture and decisions; `docs/research/` holds dated research findings, and
   `docs/agents/` the settings the shared skills read.
@@ -97,8 +116,8 @@ Once a PR is open, read [docs/agents/merging.md](docs/agents/merging.md).
    into it. Validate tick counts after copying.
 4. **`unsafe` needs a `// SAFETY:` comment** (enforced by clippy).
 5. **Tests use synthetic data:** shared-memory images from `reo_irsdk::testing::ImageBuilder`, and
-   plain model values above the adapter (`reo-service`'s scripted source). A regression test must
-   fail without its fix: check that before trusting it.
+   plain model values above the adapter (`reo_service::testing`'s scripted source). A regression
+   test must fail without its fix: check that before trusting it.
 6. iRacing strings are Windows-1252, and its session YAML is not always valid YAML (unquoted
    names). Go through `reo_iracing::session::sanitize`.
 7. **Telemetry recordings stay out of git** (`*.reo-tape`, `*.irdt`, `*.lmudt` are ignored). They

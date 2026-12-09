@@ -19,8 +19,8 @@ updates:
     groups:
       # The `windows` crates are 0.x, so their minors are breaking: feature names, handle types and
       # signatures move together. They travel in their own PR, which the dependabot review reads
-      # against crates/irsdk/src/windows.rs (docs/agents/dependabot.md), so the routine group
-      # below is never held up by one.
+      # against crates/irsdk/src/windows.rs, crates/ui/src/d2d.rs and crates/overlay/src/
+      # (docs/agents/dependabot.md), so the routine group below is never held up by one.
       windows-crates:
         applies-to: version-updates
         patterns:
