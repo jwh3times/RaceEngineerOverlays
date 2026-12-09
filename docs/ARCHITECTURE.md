@@ -275,8 +275,11 @@ map (2026-11-27 to 2026-12-07), which holds the decision behind each step.
      in `data/`.
    - **Counters:** `reo-app` writes a summary line to its log about once a minute: frames presented
      and shown per surface, CPU per thread, and private memory.
-   - **Open:** visual identity, settled with `/prototype`: the default theme, and the style table
-     that carries it. Also displays: placing widgets across the triples and on a single monitor.
+   - **The default theme,** carried by the style table, as chosen with `/prototype` in
+     [the visual identity decision](https://github.com/jwh3times/RaceEngineerOverlays/issues/64#issuecomment-7539162121):
+     a dark slab of rows in Bahnschrift SemiCondensed with tabular figures, each car's class in the
+     sim's class colour, and the driver's row in amber.
+   - **Open:** displays: placing widgets across the triples and on a single monitor.
 5. **`reo measure`.** The CLI subcommand that checks the [budget](#performance-budget). It must
    come before the first promoted release.
 6. **Install and update.** This slice ends with the **first promoted alpha**.
