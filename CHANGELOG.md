@@ -15,6 +15,12 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.34] - 2026-12-08
+
+### Changed
+
+- `docs/ARCHITECTURE.md` records reo's default theme as settled for slice 4 of the route to reo 1.0: a dark slab of rows in Bahnschrift SemiCondensed, with each car's class in the sim's class colour and the driver's row in amber, chosen by prototype. Placing widgets across the triples and on a single monitor stays open.
+
 ## [0.1.33] - 2026-12-08
 
 ### Changed
