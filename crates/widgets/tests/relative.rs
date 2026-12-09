@@ -85,9 +85,9 @@ fn text(
     num: &str,
     name: &str,
     time: &str,
-    me: bool,
+    driver: bool,
 ) -> (String, String, String, String, bool) {
-    (pos.into(), num.into(), name.into(), time.into(), me)
+    (pos.into(), num.into(), name.into(), time.into(), driver)
 }
 
 #[test]
@@ -184,4 +184,34 @@ fn reports_a_change_only_when_what_it_shows_changes() {
     let gone = snapshot_after(events);
     assert!(w.update(&gone), "hiding is a change");
     assert!(!w.update(&gone), "staying hidden is not");
+}
+
+#[test]
+fn takes_no_more_than_its_count_behind_when_fewer_are_ahead() {
+    let cars = [
+        car(0, 3, 0.50),
+        car(1, 3, 0.51),
+        car(2, 3, 0.49),
+        car(3, 3, 0.48),
+        car(4, 3, 0.47),
+        car(5, 3, 0.46),
+        car(6, 3, 0.45),
+    ];
+    let w = relative_after(3, live(&cars));
+    assert_eq!(order(w.view().unwrap()), [1, 0, 2, 3, 4]);
+}
+
+#[test]
+fn a_car_with_no_number_shows_no_number() {
+    // The test session gives every entry an empty car number.
+    let cars = [car(0, 3, 0.50), car(1, 3, 0.52)];
+    let w = relative_after(3, live(&cars));
+    let numbers: Vec<&str> = w
+        .view()
+        .unwrap()
+        .rows()
+        .iter()
+        .map(|r| r.number())
+        .collect();
+    assert_eq!(numbers, ["", ""]);
 }

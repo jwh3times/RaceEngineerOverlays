@@ -45,7 +45,7 @@ impl Widget<Snapshot> for Relative {
         let m = &style.metrics;
         Size {
             width: m.width,
-            height: m.header_height + (2 * self.each_side + 1) as f32 * m.row_height,
+            height: m.header_height + self.max_rows() as f32 * m.row_height,
         }
     }
 

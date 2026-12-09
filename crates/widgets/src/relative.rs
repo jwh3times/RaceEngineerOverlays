@@ -17,7 +17,8 @@ pub struct Relative {
     each_side: usize,
     /// What it shows now.
     view: View,
-    present: bool,
+    /// Whether it has anything to show.
+    showing: bool,
     /// Where the next view is built, to compare with `view` before they swap.
     next: View,
     /// The cars ahead, nearest first, while a view is being built.
@@ -29,13 +30,13 @@ impl Relative {
     /// many behind.
     pub fn new(each_side: usize) -> Self {
         let view = || View {
-            rows: (0..2 * each_side + 1).map(|_| Row::default()).collect(),
+            rows: (0..max_rows(each_side)).map(|_| Row::default()).collect(),
             count: 0,
         };
         Self {
             each_side,
             view: view(),
-            present: false,
+            showing: false,
             next: view(),
             ahead: Vec::with_capacity(each_side),
         }
@@ -46,13 +47,19 @@ impl Relative {
         self.each_side
     }
 
+    /// The most rows it shows: the driver's and `each_side` either side.
+    pub fn max_rows(&self) -> usize {
+        max_rows(self.each_side)
+    }
+
     /// Brings the view up to `snapshot`. Returns whether what it shows
     /// changed.
     pub fn update(&mut self, snapshot: &Snapshot) -> bool {
-        let present = self.build(snapshot);
-        let changed = present != self.present || (present && self.next != self.view);
+        let showing = self.build(snapshot);
+        // A view with nothing to show has no rows, so two of them are equal.
+        let changed = showing != self.showing || self.next != self.view;
         std::mem::swap(&mut self.view, &mut self.next);
-        self.present = present;
+        self.showing = showing;
         changed
     }
 
@@ -64,7 +71,7 @@ impl Relative {
             return false;
         };
         let cars = relative.cars();
-        let me = relative.driver_pos();
+        let driver = relative.driver_pos();
         let session = snapshot.session.as_deref();
         let shown = |c: &&RelativeCar| {
             !session
@@ -72,17 +79,22 @@ impl Relative {
                 .is_some_and(|d| d.is_pace_car)
         };
         self.ahead.clear();
-        self.ahead
-            .extend(cars[..me].iter().rev().filter(shown).take(self.each_side));
-        let behind = cars[me + 1..].iter().filter(shown).take(self.each_side);
+        self.ahead.extend(
+            cars[..driver]
+                .iter()
+                .rev()
+                .filter(shown)
+                .take(self.each_side),
+        );
+        let behind = cars[driver + 1..].iter().filter(shown).take(self.each_side);
         let order = self
             .ahead
             .iter()
             .rev()
-            .chain(std::iter::once(&cars[me]))
+            .chain(std::iter::once(&cars[driver]))
             .chain(behind);
         for (row, car) in self.next.rows.iter_mut().zip(order) {
-            row.fill(car, car.car_idx == cars[me].car_idx, snapshot);
+            row.fill(car, car.car_idx == cars[driver].car_idx, snapshot);
             self.next.count += 1;
         }
         true
@@ -90,8 +102,13 @@ impl Relative {
 
     /// What the widget shows, or `None` when it has nothing to show.
     pub fn view(&self) -> Option<&View> {
-        self.present.then_some(&self.view)
+        self.showing.then_some(&self.view)
     }
+}
+
+/// The most rows a Relative of `each_side` shows.
+fn max_rows(each_side: usize) -> usize {
+    2 * each_side + 1
 }
 
 /// What Relative draws.

@@ -36,6 +36,9 @@ mod app {
     use windows::Win32::System::Threading::{
         BELOW_NORMAL_PRIORITY_CLASS, GetCurrentProcess, SetPriorityClass,
     };
+    use windows::Win32::UI::HiDpi::{
+        DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
+    };
 
     use crate::tape::TapeSource;
 
@@ -81,6 +84,11 @@ mod app {
         if !(args.speed > 0.0 && args.speed.is_finite()) {
             return Err(anyhow!("--speed must be above 0"));
         }
+        // Sizes are device-independent and each monitor's own scaling
+        // applies, so the whole process is per-monitor DPI aware (v2).
+        // SAFETY: sets this process's DPI awareness before any window exists.
+        unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) }
+            .context("making the process per-monitor DPI aware")?;
         // Every thread reo starts, the service's, the render thread and the
         // session parser's, runs below normal: reo never takes time from the
         // sim.

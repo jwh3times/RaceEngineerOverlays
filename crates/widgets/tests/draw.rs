@@ -55,4 +55,12 @@ fn draws_its_rows_on_the_default_slab() {
     // Text (#E8EAED) is drawn somewhere on the rows.
     let bright = (20..20 + 3 * 25).any(|y| (0..352).any(|x| at(x, y)[0] > 150));
     assert!(bright, "no text drawn on the rows");
+    // The rows are car 1, the driver, car 2. At the right edge, past the time
+    // column, only the slab and the driver's amber band are drawn.
+    let (ahead, driver, behind) = (at(348, 32), at(348, 57), at(348, 82));
+    assert!(
+        driver[0] > ahead[0] + 30 && driver[0] > behind[0] + 30,
+        "the amber band is on the driver's row only: {ahead:?} {driver:?} {behind:?}"
+    );
+    assert_eq!(ahead, behind, "no band on the other rows");
 }

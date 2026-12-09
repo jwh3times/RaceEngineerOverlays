@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use reo_ui::{Gpu, Size, Style};
-use windows::Win32::Foundation::{HANDLE, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::Graphics::DirectComposition::{
     DCompositionCreateDevice, IDCompositionDevice, IDCompositionTarget, IDCompositionVisual,
@@ -60,8 +60,8 @@ struct Placed {
 struct Surface {
     swap: IDXGISwapChain1,
     target: ID2D1Bitmap1,
-    /// Signalled when the swap chain can take another frame. Owned by the
-    /// swap chain.
+    /// The swap chain's frame-latency waitable object: signalled when it can
+    /// take another frame. The surface owns the handle and closes it on drop.
     wait: HANDLE,
     widgets: Vec<(usize, Placed)>,
     /// Something on it changed and has not been presented.
@@ -72,6 +72,14 @@ struct Surface {
     _visual: IDCompositionVisual,
     _host: IDCompositionTarget,
     _window: OverlayWindow,
+}
+
+impl Drop for Surface {
+    fn drop(&mut self) {
+        // SAFETY: `GetFrameLatencyWaitableObject` gave this handle to the
+        // caller to close, and it is closed once, here.
+        let _ = unsafe { CloseHandle(self.wait) };
+    }
 }
 
 pub(crate) fn run<S: Source>(
@@ -120,7 +128,7 @@ pub(crate) fn run<S: Source>(
         }
 
         if surface.pending && !surface.ready {
-            // SAFETY: polls the swap chain's own waitable object.
+            // SAFETY: polls the surface's open waitable object without waiting.
             surface.ready =
                 unsafe { WaitForSingleObjectEx(surface.wait, 0, false) } == WAIT_OBJECT_0;
         }
