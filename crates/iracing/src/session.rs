@@ -111,6 +111,7 @@ fn driver(d: Option<&Value>) -> Option<DriverEntry> {
         license_class,
         safety_rating,
         license_color: color(d, "LicColor"),
+        is_ai: int(d, "CarIsAI").is_some_and(|v| v != 0),
         is_spectator: int(d, "IsSpectator").is_some_and(|v| v != 0),
         is_pace_car: int(d, "CarIsPaceCar").is_some_and(|v| v != 0),
     })

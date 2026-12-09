@@ -216,6 +216,9 @@ pub struct DriverEntry {
     /// The licence's colour, 0xRRGGBB; `None` when the sim has no licences or
     /// gives no colour.
     pub license_color: Option<u32>,
+    /// The car is driven by the sim's AI. Its licence fields carry whatever
+    /// placeholder the sim gives AI drivers, so a widget may choose not to show them.
+    pub is_ai: bool,
     pub is_spectator: bool,
     pub is_pace_car: bool,
 }

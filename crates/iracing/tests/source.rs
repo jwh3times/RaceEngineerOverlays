@@ -565,6 +565,34 @@ fn splits_a_rookie_licence_into_class_and_rating() {
 }
 
 #[test]
+fn an_ai_driver_is_marked_and_keeps_its_licence() {
+    // iRacing gives AI drivers a placeholder licence; the adapter passes it
+    // through and marks the car, so a widget can choose what to show.
+    let ai = format!(
+        "{}   CarIsAI: 1\n",
+        license_driver(10, "R 0.00", Some("0x8800a0"))
+    );
+    let human = format!(
+        "{}   CarIsAI: 0\n",
+        license_driver(11, "B 2.50", Some("0x00c702"))
+    );
+    let info = entries_with(&format!(
+        "{ai}{human}{}",
+        license_driver(12, "C 3.00", None)
+    ));
+
+    let ai = info.entry(10).unwrap();
+    assert!(ai.is_ai);
+    assert_eq!(ai.license_class.as_deref(), Some("R"));
+    assert_eq!(ai.license_color, Some(0x8800a0));
+    assert!(!info.entry(11).unwrap().is_ai);
+    assert!(
+        !info.entry(12).unwrap().is_ai,
+        "no CarIsAI means a human driver"
+    );
+}
+
+#[test]
 fn a_licence_that_does_not_parse_has_no_class_or_rating() {
     let drivers = [
         license_driver(10, "A", Some("0x0153db")),
