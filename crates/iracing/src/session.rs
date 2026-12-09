@@ -85,6 +85,7 @@ pub fn parse(yaml: &str, revision: i32) -> Result<SessionInfo, ParseError> {
 const UNLIMITED_TIME_S: f64 = 604_800.0;
 
 fn driver(d: Option<&Value>) -> Option<DriverEntry> {
+    let (license_class, safety_rating) = text(d, "LicString").as_deref().and_then(license).unzip();
     Some(DriverEntry {
         car_idx: u16::try_from(int(d, "CarIdx")?).ok()?,
         name: text(d, "UserName").unwrap_or_default(),
@@ -104,10 +105,26 @@ fn driver(d: Option<&Value>) -> Option<DriverEntry> {
                 .map(|t| t as f32),
         },
         rating: int(d, "IRating").and_then(|v| i32::try_from(v).ok()),
-        license: text(d, "LicString"),
+        license_class,
+        safety_rating,
+        license_color: int(d, "LicColor")
+            .and_then(|v| u32::try_from(v).ok())
+            .filter(|&c| c <= 0xFF_FFFF),
         is_spectator: int(d, "IsSpectator").is_some_and(|v| v != 0),
         is_pace_car: int(d, "CarIsPaceCar").is_some_and(|v| v != 0),
     })
+}
+
+/// Splits iRacing's `LicString`, such as `A 4.99` or `R 0.00`, into the class
+/// and the safety rating. Anything else is `None`, never a guess.
+fn license(s: &str) -> Option<(String, f32)> {
+    let mut parts = s.split_whitespace();
+    let (class, rating) = (parts.next()?, parts.next()?);
+    if parts.next().is_some() || !class.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    let rating: f32 = rating.parse().ok()?;
+    (rating.is_finite() && rating >= 0.0).then(|| (class.to_owned(), rating))
 }
 
 /// iRacing leaves `CarClassShortName` empty in AI and hosted sessions, single-

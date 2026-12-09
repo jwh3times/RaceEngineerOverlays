@@ -58,6 +58,7 @@ DriverInfo:
    CarClassEstLapTime: 137.4512
    IRating: 2875
    LicString: A 4.99
+   LicColor: 0x0153db
    CarIsPaceCar: 0
    IsSpectator: 0
 ";
@@ -334,7 +335,9 @@ fn parses_session_yaml_with_hostile_names() {
     assert_eq!(me.class.color, Some(0xffda59));
     assert_eq!(me.class.est_lap_time, Some(137.4512));
     assert_eq!(me.rating, Some(2875));
-    assert_eq!(me.license.as_deref(), Some("A 4.99"));
+    assert_eq!(me.license_class.as_deref(), Some("A"));
+    assert_eq!(me.safety_rating, Some(4.99));
+    assert_eq!(me.license_color, Some(0x0153db));
 }
 
 /// Long enough for any parse on a loaded CI runner; a test that waits this long has failed.
@@ -529,4 +532,77 @@ fn keeps_running_when_the_sim_is_not_open() {
         Poll::Disconnected
     );
     assert!(src.session().is_none());
+}
+
+/// The session's drivers, parsed by the source from `SESSION_YAML` with
+/// `drivers` appended to its driver list.
+fn entries_with(drivers: &str) -> reo_model::SessionInfo {
+    let yaml = format!("{SESSION_YAML}{drivers}");
+    let mut img = builder().session_capacity(yaml.len() + 1).build();
+    race_tick(&mut img);
+    img.set_session_info(&yaml, 4);
+    let mem = Shared(Arc::new(Mutex::new(img)));
+    let mut src = source(&mem);
+    src.poll(Duration::ZERO, &mut Telemetry::default());
+    assert!(src.wait_for_session(WAIT));
+    src.session().expect("session parsed").as_ref().clone()
+}
+
+fn licence_driver(car_idx: u16, lic_string: &str, lic_color: Option<&str>) -> String {
+    let color = lic_color.map_or(String::new(), |c| format!("   LicColor: {c}\n"));
+    format!(
+        " - CarIdx: {car_idx}\n   UserName: Driver {car_idx}\n   LicString: {lic_string}\n{color}"
+    )
+}
+
+#[test]
+fn splits_a_rookie_licence_into_class_and_rating() {
+    let info = entries_with(&licence_driver(10, "R 0.00", Some("0xfc0706")));
+    let rookie = info.entry(10).unwrap();
+    assert_eq!(rookie.license_class.as_deref(), Some("R"));
+    assert_eq!(rookie.safety_rating, Some(0.0));
+    assert_eq!(rookie.license_color, Some(0xfc0706));
+}
+
+#[test]
+fn a_licence_that_does_not_parse_has_no_class_or_rating() {
+    let drivers = [
+        licence_driver(10, "A", Some("0x0153db")),
+        licence_driver(11, "4.99", None),
+        licence_driver(12, "A four", None),
+        licence_driver(13, "A 4.99 extra", None),
+        licence_driver(14, "A1 4.99", None),
+        licence_driver(15, "A -1.00", None),
+    ]
+    .concat();
+    let info = entries_with(&drivers);
+    for idx in 10..=15 {
+        let d = info.entry(idx).unwrap();
+        assert_eq!(
+            (d.license_class.as_deref(), d.safety_rating),
+            (None, None),
+            "car {idx}"
+        );
+    }
+    assert_eq!(
+        info.entry(10).unwrap().license_color,
+        Some(0x0153db),
+        "the colour stands on its own"
+    );
+}
+
+#[test]
+fn a_missing_or_undefined_licence_colour_is_none() {
+    // iRacing writes `0xundefined` for AI drivers.
+    let drivers = [
+        licence_driver(10, "B 2.50", None),
+        licence_driver(11, "R 0.01", Some("0xundefined")),
+    ]
+    .concat();
+    let info = entries_with(&drivers);
+    let d = info.entry(10).unwrap();
+    assert_eq!(d.license_class.as_deref(), Some("B"));
+    assert_eq!(d.safety_rating, Some(2.5));
+    assert_eq!(d.license_color, None);
+    assert_eq!(info.entry(11).unwrap().license_color, None);
 }

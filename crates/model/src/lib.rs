@@ -208,7 +208,13 @@ pub struct DriverEntry {
     pub car_name: String,
     pub class: CarClass,
     pub rating: Option<i32>,
-    pub license: Option<String>,
+    /// The licence class, such as `"A"` or `"R"`; `None` when the sim has no
+    /// licences or its licence doesn't parse.
+    pub license_class: Option<String>,
+    /// The safety rating, such as `3.41`; `None` like `license_class`.
+    pub safety_rating: Option<f32>,
+    /// The licence's colour, 0xRRGGBB.
+    pub license_color: Option<u32>,
     pub is_spectator: bool,
     pub is_pace_car: bool,
 }
