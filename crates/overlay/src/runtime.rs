@@ -30,6 +30,16 @@ pub trait Source {
 /// A widget the render thread can own.
 pub type BoxedWidget<D> = Box<dyn Widget<D> + Send>;
 
+/// What the render thread loads: at start, on each display change and on
+/// each [`Running::reload`]. A `None` keeps what it has: at start, no widgets
+/// and the default theme.
+pub struct Settings<D> {
+    /// The widgets and their places.
+    pub widgets: Option<Vec<(BoxedWidget<D>, Place)>>,
+    /// The theme they draw in, as the style table.
+    pub style: Option<Style>,
+}
+
 /// Wakes the render thread to read its source. Cheap to clone; waking never
 /// blocks or allocates, so it may be called from the telemetry service's
 /// thread after every publish.
@@ -72,6 +82,7 @@ impl Wake {
 /// The overlay running on its render thread.
 pub struct Running {
     stop: Arc<AtomicBool>,
+    reload: Arc<AtomicBool>,
     wake: Wake,
     frames: Arc<Mutex<Tally>>,
     thread: JoinHandle<Result<()>>,
@@ -86,6 +97,13 @@ impl Running {
         self.thread.join()
     }
 
+    /// Asks the render thread to load its settings again, place the widgets
+    /// and rebuild its surfaces, as on a display change. Never blocks.
+    pub fn reload(&self) {
+        self.reload.store(true, Ordering::Relaxed);
+        self.wake.wake();
+    }
+
     /// Replaces `into` with the frames each monitor's surface presented and
     /// showed since the last take, counted to within about a second.
     pub fn take_frames(&self, into: &mut Vec<SurfaceFrames>) {
@@ -98,30 +116,35 @@ impl Running {
     }
 }
 
-/// Starts the render thread, named `reo-render`, drawing in `style` from
-/// `source` whenever `wake` is woken.
+/// Starts the render thread, named `reo-render`, drawing from `source`
+/// whenever `wake` is woken.
 ///
-/// `layout` gives the widgets and their places. The render thread calls it at
-/// start and again whenever the displays change (a monitor added or removed,
-/// or a resolution or scaling change), then places the widgets on the
-/// monitors connected then and rebuilds its surfaces. `None` keeps the
-/// widgets it has, placed again.
-pub fn spawn<S, L>(source: S, layout: L, style: Style, wake: Wake) -> std::io::Result<Running>
+/// `load` gives the widgets, their places and their theme. The render thread
+/// calls it at start, whenever the displays change (a monitor added or
+/// removed, or a resolution or scaling change) and on [`Running::reload`],
+/// then places the widgets on the monitors connected then and rebuilds its
+/// surfaces.
+pub fn spawn<S, L>(source: S, load: L, wake: Wake) -> std::io::Result<Running>
 where
     S: Source + Send + 'static,
     S::Data: 'static,
-    L: FnMut() -> Option<Vec<(BoxedWidget<S::Data>, Place)>> + Send + 'static,
+    L: FnMut() -> Settings<S::Data> + Send + 'static,
 {
     let stop = Arc::new(AtomicBool::new(false));
-    let stopping = stop.clone();
+    let reload = Arc::new(AtomicBool::new(false));
+    let flags = crate::render::Flags {
+        stop: stop.clone(),
+        reload: reload.clone(),
+    };
     let waker = wake.clone();
     let frames = Arc::new(Mutex::new(Tally::default()));
     let counted = frames.clone();
     let thread = std::thread::Builder::new()
         .name("reo-render".into())
-        .spawn(move || crate::render::run(source, layout, style, &waker, &stopping, &counted))?;
+        .spawn(move || crate::render::run(source, load, &waker, &flags, &counted))?;
     Ok(Running {
         stop,
+        reload,
         wake,
         frames,
         thread,

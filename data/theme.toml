@@ -1,0 +1,63 @@
+# reo's theme: how every widget looks.
+#
+# reo copies this file to your settings folder (%APPDATA%\reo\theme.toml) the
+# first time it runs, and from then on reads that copy. Save a change while reo
+# runs and it shows at once. A file reo can't read keeps the last theme it
+# could, and reo-app's log says why. This format is provisional: edit mode will
+# settle it.
+#
+# Every setting below must be present. Sizes are device-independent pixels
+# (pixels at 100 % Windows scaling and a widget scale of 1.0). A colour is
+# "#RRGGBB", or { rgb = "#RRGGBB", alpha = 0.5 } to see through it, alpha
+# running from 0 (invisible) to 1 (solid).
+
+version = 1
+
+[font]
+# Drawn in Segoe UI if this family isn't installed.
+family = "Bahnschrift"
+weight = 600            # 1 to 999: 100 thin, 400 regular, 600 semibold, 900 black
+stretch = 4             # 1 to 9; 4 is semi-condensed, 5 normal
+size = 15               # most text
+small_size = 11         # headers, chips and tags
+secondary_size = 13     # secondary figures, such as iRating
+tabular_figures = true  # every digit the same width, so numbers line up
+
+[metrics]
+width = 352
+header_height = 20
+row_height = 25
+pad_x = 8               # between the slab's edge and its outer columns
+column_spacing = 8
+corner_radius = 4
+class_bar = 3           # the class colour bar on a row's left edge
+driver_bar = 4          # the bar on your own row in its place
+shadow_offset = 1       # how far text's shadow sits below and right
+chip_height = 15        # a chip or tag in a row, such as the licence or PIT
+chip_radius = 2
+class_position_width = 20
+number_width = 30
+license_width = 44
+rating_width = 34
+time_width = 38
+pit_tag_width = 26
+
+[colors]
+background = { rgb = "#0C0E12", alpha = 0.82 }
+header_rule = { rgb = "#FFFFFF", alpha = 0.08 }    # the line under a header
+row_alternate = { rgb = "#FFFFFF", alpha = 0.03 }  # laid over every other row
+text = "#E8EAED"
+muted = "#8A9099"                                  # secondary text
+chip_text = "#FFFFFF"                              # on a dark chip
+chip_text_on_light = "#0C0E12"                     # on a light chip
+shadow = { rgb = "#000000", alpha = 0.7 }
+driver_band = { rgb = "#FFB020", alpha = 0.22 }    # behind your own row
+driver_bar = "#FFB020"
+lapping = "#FF7A66"                                # a car lapping you
+lapped = "#6CB8FF"                                 # a car you are lapping
+pit_opacity = 0.42                                 # a car's row while it is in the pits
+
+[relative]
+# Left to right, from "class-position", "number", "name", "license", "rating"
+# and "time". The name takes whatever width the others leave.
+columns = ["class-position", "number", "name", "license", "rating", "time"]

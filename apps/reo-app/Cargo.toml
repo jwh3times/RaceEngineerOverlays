@@ -22,13 +22,13 @@ reo-model.workspace = true
 reo-overlay.workspace = true
 reo-service.workspace = true
 reo-tape.workspace = true
+reo-ui.workspace = true
 reo-widgets.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 toml.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-reo-ui.workspace = true
 windows = { workspace = true, features = [
     "Wdk_System_SystemServices",
     "Win32_Security",

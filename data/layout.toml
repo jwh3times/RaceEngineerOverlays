@@ -1,9 +1,11 @@
 # reo's layout: where each widget sits.
 #
 # reo copies this file to your settings folder (%APPDATA%\reo\layout.toml) the
-# first time it runs, and from then on reads that copy, at start and whenever a
-# monitor is added or removed or changes resolution or scaling. This format is
-# provisional: edit mode will settle it.
+# first time it runs, and from then on reads that copy: at start, whenever a
+# monitor is added or removed or changes resolution or scaling, and whenever you
+# save a change to it while reo runs. A file reo can't read keeps the last
+# layout it could, and reo-app's log says why. This format is provisional: edit
+# mode will settle it.
 #
 # Each [[widget]] has:
 #   kind       the widget: "relative"

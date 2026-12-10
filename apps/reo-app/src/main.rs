@@ -6,9 +6,11 @@
 //! has no window and no console: it shows an icon in the notification area,
 //! with **Open settings folder** and **Quit**, and only one runs at a time.
 //! It logs to `%LOCALAPPDATA%\reo\logs\`, with a counters line about once a
-//! minute. Widgets are placed from the driver's layout file (`layout.toml`
-//! in `%APPDATA%\reo\`), copied from the shipped default on first run.
-//! Started from a terminal, it writes its log there too and Ctrl+C stops it.
+//! minute. Widgets are placed from the driver's layout file and drawn in
+//! their theme file (`layout.toml` and `theme.toml` in `%APPDATA%\reo\`),
+//! each copied from the shipped default on first run and read again within
+//! a second of being saved. Started from a terminal, it writes its log there
+//! too and Ctrl+C stops it.
 
 // No console window: reo-app is a tray app. Tests keep the console.
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
@@ -17,7 +19,12 @@
 mod layout;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod os;
+#[cfg_attr(not(windows), allow(dead_code))]
+mod theme;
+mod versioned;
 
+#[cfg(windows)]
+mod changes;
 #[cfg(windows)]
 mod counters;
 #[cfg(windows)]
@@ -48,7 +55,7 @@ fn main() {
 
 #[cfg(windows)]
 mod app {
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
     use std::process::ExitCode;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
@@ -58,9 +65,8 @@ mod app {
     use reo_iracing::IRacingSource;
     use reo_model::TelemetrySource;
     use reo_overlay::place::Place;
-    use reo_overlay::{BoxedWidget, Source, Wake};
+    use reo_overlay::{BoxedWidget, Settings, Source, Wake};
     use reo_service::{ConnectionState, Reader, Service, Snapshot};
-    use reo_ui::Style;
     use reo_widgets::Relative;
     use windows::Win32::Storage::FileSystem::{
         CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_GENERIC_READ, FILE_GENERIC_WRITE,
@@ -75,13 +81,15 @@ mod app {
     };
     use windows::core::{BOOL, w};
 
+    use crate::changes::Changes;
     use crate::counters::{self, Cpu};
     use crate::instance::{self, Instance};
-    use crate::layout::{self, Kind, Layout};
+    use crate::layout::{Kind, Layout};
     use crate::logs::{self, Logger};
+    use crate::settings::{self, Files};
     use crate::tape::TapeSource;
     use crate::tray::{Tick, Tray};
-    use crate::{os, settings, threads};
+    use crate::{os, threads};
 
     /// How often the main thread checks whether to stop.
     const CHECK: Duration = Duration::from_millis(250);
@@ -261,16 +269,9 @@ mod app {
         service.set_notifier(move || waker.wake());
         let service = service.spawn().context("starting the telemetry service")?;
 
-        let layout = settings::folder().and_then(|f| settings::layout_file(&f));
-        if let Err(e) = &layout {
-            eprintln!("reo-app: {e:#}; using the default layout");
-        }
-        let overlay = reo_overlay::spawn(
-            Snapshots(reader),
-            load_layout(layout.ok()),
-            Style::default(),
-            wake,
-        );
+        let files = Files::find();
+        let mut changes = Changes::new(files.paths());
+        let overlay = reo_overlay::spawn(Snapshots(reader), load_settings(files), wake);
         let overlay = match overlay {
             Ok(overlay) => overlay,
             Err(e) => {
@@ -284,7 +285,13 @@ mod app {
         let mut threads_now = Vec::new();
         let mut since = Instant::now();
         tray.run(|tick| match tick {
-            Tick::Check => !STOP.load(Ordering::Relaxed) && !overlay.is_finished(),
+            Tick::Check => {
+                if changes.poll() {
+                    eprintln!("reo-app: a settings file changed; loading the settings again");
+                    overlay.reload();
+                }
+                !STOP.load(Ordering::Relaxed) && !overlay.is_finished()
+            }
             Tick::Counters => {
                 overlay.take_frames(&mut frames);
                 if let Err(e) = threads::sample(&mut threads_now) {
@@ -313,42 +320,18 @@ mod app {
         Ok(())
     }
 
-    /// The widgets and places the overlay loads, from the layout file at
-    /// `path`, read each time the overlay asks: at start and on every display
-    /// change. A file that can't be read or parsed is logged; it leaves the
-    /// widgets as they were, or at start the shipped default.
-    fn load_layout(
-        path: Option<PathBuf>,
-    ) -> impl FnMut() -> Option<Vec<(BoxedWidget<Snapshot>, Place)>> + Send + 'static {
-        let mut started = false;
-        move || {
-            let read = path.as_deref().map(settings::read_layout);
-            let layout = match read {
-                Some(Ok(layout)) => Some(layout),
-                Some(Err(e)) => {
-                    eprintln!("reo-app: {e:#}");
-                    None
-                }
-                None => None,
-            };
-            let layout = match layout {
-                Some(layout) => layout,
-                None if started => return None,
-                None => default_layout(path.as_deref()),
-            };
-            started = true;
-            Some(widgets(layout))
+    /// What the overlay loads each time it asks (at start, on every display
+    /// change and when a settings file changes): the widgets from the layout
+    /// file and the theme from the theme file. A file that can't be read or
+    /// parsed is logged, and keeps what it gave last, or at start the
+    /// shipped default. A file unchanged since it was read keeps what it gave.
+    fn load_settings(files: Files) -> impl FnMut() -> Settings<Snapshot> + Send + 'static {
+        let mut layout = settings::layout(files.layout);
+        let mut theme = settings::theme(files.theme);
+        move || Settings {
+            widgets: layout.load().map(widgets),
+            style: theme.load(),
         }
-    }
-
-    fn default_layout(path: Option<&Path>) -> Layout {
-        if let Some(path) = path {
-            eprintln!(
-                "reo-app: using the default layout until {} is fixed",
-                path.display()
-            );
-        }
-        layout::parse(layout::DEFAULT).expect("the shipped default layout parses")
     }
 
     /// A widget for each entry in `layout`, with its place.

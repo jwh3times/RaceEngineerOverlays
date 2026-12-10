@@ -32,12 +32,15 @@ use windows::Win32::Graphics::DirectWrite::{
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Dxgi::{IDXGIDevice, IDXGISurface};
-use windows::core::{Interface, PCWSTR, w};
+use windows::core::{BOOL, Interface, PCWSTR, w};
 use windows_numerics::{Matrix3x2, Vector2};
 
 use crate::{Rect, Rgba, Size, Style};
 
 pub type Result<T> = windows::core::Result<T>;
+
+/// The font family text is drawn in when the style's isn't installed.
+const FALLBACK_FAMILY: &str = "Segoe UI";
 
 /// A widget: it builds what it will draw from the data it is given, and draws
 /// it on a [`Canvas`]. `D` is whatever the app feeds its widgets each tick.
@@ -216,9 +219,14 @@ impl Gpu {
         if self.formats_for.as_ref() != Some(&style.font) {
             self.formats.clear();
             self.texts.clear();
-            self.family.clear();
-            self.family.extend(style.font.family.encode_utf16());
-            self.family.push(0);
+            set_wide(&mut self.family, &style.font.family);
+            if !self.installed() {
+                eprintln!(
+                    "reo-ui: the font {:?} isn't installed; drawing in {FALLBACK_FAMILY}",
+                    style.font.family
+                );
+                set_wide(&mut self.family, FALLBACK_FAMILY);
+            }
             self.formats_for = Some(style.font.clone());
         }
         // SAFETY: the device context belongs to this thread, and `target` is
@@ -234,6 +242,33 @@ impl Gpu {
             style,
             ended: false,
         }
+    }
+
+    /// The font family text is drawn in: the style's, or Segoe UI when the
+    /// style's isn't installed.
+    pub fn font_family(&self) -> String {
+        let end = self.family.len().saturating_sub(1);
+        String::from_utf16_lossy(&self.family[..end])
+    }
+
+    /// Whether `self.family` is installed. When the system's fonts can't be
+    /// read, it is taken to be, and DirectWrite falls back on its own.
+    fn installed(&self) -> bool {
+        let mut fonts: Option<IDWriteFontCollection> = None;
+        let mut index = 0;
+        let mut exists = BOOL(1);
+        // SAFETY: plain DirectWrite calls; the out-parameters are locals, and
+        // `self.family` is NUL-terminated and outlives the call that reads it.
+        let found = unsafe {
+            self.dwrite
+                .GetSystemFontCollection(&mut fonts, false)
+                .and_then(|()| {
+                    fonts
+                        .ok_or_else(windows::core::Error::empty)?
+                        .FindFamilyName(PCWSTR(self.family.as_ptr()), &mut index, &mut exists)
+                })
+        };
+        found.is_err() || exists.as_bool()
     }
 
     /// `self.wide` laid out for a box the size of `r`: the cached layout if
@@ -510,6 +545,11 @@ impl Offscreen {
         self.gpu.layouts_made
     }
 
+    /// The font family the last pass drew its text in.
+    pub fn font_family(&self) -> String {
+        self.gpu.font_family()
+    }
+
     pub fn width(&self) -> u32 {
         self.width
     }
@@ -530,6 +570,13 @@ fn bitmap_props(options: D2D1_BITMAP_OPTIONS) -> D2D1_BITMAP_PROPERTIES1 {
         bitmapOptions: options,
         ..Default::default()
     }
+}
+
+/// Sets `wide` to `s` as NUL-terminated UTF-16.
+fn set_wide(wide: &mut Vec<u16>, s: &str) {
+    wide.clear();
+    wide.extend(s.encode_utf16());
+    wide.push(0);
 }
 
 fn color(c: Rgba) -> D2D1_COLOR_F {
