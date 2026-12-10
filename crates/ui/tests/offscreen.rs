@@ -204,3 +204,49 @@ fn text_on_one_surface_stays_laid_out_while_others_draw_between_its_passes() {
         "only the clock's new texts are laid out"
     );
 }
+
+/// The pixels of `s` drawn in `family`, otherwise in the default style.
+fn drawn_in(family: &str, s: &str) -> Vec<[u8; 4]> {
+    let mut style = Style::default();
+    style.font.family = family.into();
+    let text = Text {
+        size: 15.0,
+        align: Align::Leading,
+    };
+    let mut off = Offscreen::new(W, H).unwrap();
+    off.draw(&style, |c| {
+        c.text(
+            s,
+            Rect::new(0.0, 0.0, W as f32, H as f32),
+            text,
+            Rgba::hex(0xFFFFFF),
+        )
+    })
+    .unwrap();
+    off.pixels().unwrap()
+}
+
+#[test]
+fn an_installed_font_is_drawn_in() {
+    // Arial, which every Windows has, Server included.
+    let mut off = Offscreen::new(W, H).unwrap();
+    let mut style = Style::default();
+    style.font.family = "Arial".into();
+    off.draw(&style, |_| Ok(())).unwrap();
+    assert_eq!(off.font_family(), "Arial");
+}
+
+#[test]
+fn a_font_that_is_not_installed_falls_back_to_segoe_ui() {
+    let s = "Rg 1:08.4";
+    let mut off = Offscreen::new(W, H).unwrap();
+    let mut style = Style::default();
+    style.font.family = "reo test: no such font".into();
+    off.draw(&style, |_| Ok(())).unwrap();
+    assert_eq!(off.font_family(), "Segoe UI");
+    assert_eq!(
+        drawn_in("reo test: no such font", s),
+        drawn_in("Segoe UI", s),
+        "drawn as Segoe UI draws it"
+    );
+}

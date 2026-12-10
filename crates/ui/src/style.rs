@@ -2,7 +2,8 @@
 //!
 //! The default is reo's default theme, the timing slab chosen with
 //! `/prototype` on #64: a dark slab of rows in Bahnschrift SemiCondensed with
-//! tabular figures. For now it is built in; the theme file arrives with #87.
+//! tabular figures. `reo-app` reads a driver's theme file into it, and falls
+//! back to this default while no theme file has been read.
 
 /// A colour with straight (not premultiplied) alpha, each channel `0.0..=1.0`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -47,9 +48,10 @@ impl Rgba {
 /// The typeface every widget's text uses.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Font {
-    /// The family name, as DirectWrite knows it.
+    /// The family name, as DirectWrite knows it. Text is drawn in
+    /// Segoe UI when it isn't installed.
     pub family: String,
-    /// `100..=900`; 600 is semibold.
+    /// `1..=999`: 100 is thin, 400 regular, 600 semibold and 900 black.
     pub weight: u16,
     /// DirectWrite's stretch, `1..=9`; 4 is semi-condensed, 5 normal.
     pub stretch: u8,

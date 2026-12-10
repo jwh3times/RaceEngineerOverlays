@@ -19,8 +19,8 @@ tapes (`reo record`). The telemetry service publishes one snapshot per sim tick,
 state Relative needs, and `reo check` runs it over a whole tape. The overlay app, `reo-app`, draws
 the first widget, Relative, over iRacing: a dark timing slab of the nearest cars ahead and behind,
 each with its class colour, licence, iRating and time, the driver's row in amber, cars lapping or
-lapped in their own colours and cars in the pits faded. The rest of the route's fourth slice
-reloads the layout when it is saved.
+lapped in their own colours and cars in the pits faded. Where each widget sits and how it looks
+come from a layout file and a theme file, and a change saved to either shows while `reo-app` runs.
 
 ## Running `reo-app`
 
@@ -41,9 +41,20 @@ frames presented and shown on each monitor, the CPU each thread used, and privat
 `reo-app` places its widgets from a layout file, `%APPDATA%\reo\layout.toml`, which it writes from
 the shipped default on its first run. The file puts each widget on a monitor (`primary`, or a
 monitor's device path, which `reo-app` logs for each monitor it finds), at an anchor with an
-offset and a scale; its comments describe every setting. `reo-app` reads it at start and whenever a
-monitor is added or removed or changes resolution or scaling. A widget whose monitor isn't
-connected is left out until the monitor returns. The format will change when edit mode arrives.
+offset and a scale; its comments describe every setting. A widget whose monitor isn't connected is
+left out until the monitor returns.
+
+It draws them in a theme file, `%APPDATA%\reo\theme.toml`, also written from the shipped default on
+its first run: the font, the sizes and spacing, the colours, and Relative's columns. Every setting
+in it must be present, and its comments describe each one. A colour is `"#RRGGBB"`, or
+`{ rgb = "#RRGGBB", alpha = 0.82 }` to see through it. If the font isn't installed, the widgets
+are drawn in Segoe UI.
+
+`reo-app` reads both files at start, whenever a monitor is added or removed or changes resolution
+or scaling, and whenever you save one while it runs: the change shows within about half a second.
+A file it can't read, that doesn't parse, or of a version it doesn't know keeps the last layout or
+theme it could read (the shipped default, until it has read one), and the log says why. Both formats
+will change when edit mode arrives.
 
 ## The `reo` CLI
 

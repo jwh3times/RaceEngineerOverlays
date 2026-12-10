@@ -1,7 +1,7 @@
 //! The render thread: its surfaces, its wait, and its draw.
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use reo_ui::{Gpu, Size, Style};
@@ -32,7 +32,7 @@ use windows::core::Interface;
 
 use crate::frames::{self, Shown, Tally};
 use crate::place::{self, Monitor, MonitorName, Place, SurfacePlan, WidgetPlan};
-use crate::runtime::{BoxedWidget, Result, Source, Wake};
+use crate::runtime::{BoxedWidget, Result, Settings, Source, Wake};
 use crate::window::{self, Window};
 
 /// Buffers per swap chain. Three, so a present doesn't wait for DWM to give
@@ -172,17 +172,23 @@ impl<D> Scene<D> {
     }
 }
 
+/// What the render thread is asked to do from other threads.
+pub(crate) struct Flags {
+    pub stop: Arc<AtomicBool>,
+    /// Load the settings again, as on a display change.
+    pub reload: Arc<AtomicBool>,
+}
+
 pub(crate) fn run<S, L>(
     mut source: S,
-    mut layout: L,
-    style: Style,
+    mut load: L,
     wake: &Wake,
-    stop: &AtomicBool,
+    flags: &Flags,
     frames: &Mutex<Tally>,
 ) -> Result<()>
 where
     S: Source,
-    L: FnMut() -> Option<Vec<(BoxedWidget<S::Data>, Place)>>,
+    L: FnMut() -> Settings<S::Data>,
 {
     // SAFETY: sets this thread's DPI awareness before it makes any window.
     unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
@@ -209,10 +215,11 @@ where
         surface_of: Vec::new(),
         missing: Vec::new(),
     };
+    let mut style = Style::default();
     let mut shows = false;
-    // The layout is loaded and placed at start, and again once changed
-    // displays have settled.
-    let mut load = true;
+    // The settings are loaded and the widgets placed at start, again once
+    // changed displays have settled, and on each reload.
+    let mut loading = true;
     let mut changed_at: Option<Instant> = None;
     // The wait's handles past the wake, and each one's surface; reused so a
     // tick allocates nothing.
@@ -220,7 +227,7 @@ where
     let mut waiting: Vec<usize> = Vec::new();
     let mut flushed_at = Instant::now();
 
-    while !stop.load(Ordering::Relaxed) {
+    while !flags.stop.load(Ordering::Relaxed) {
         if !pump_messages() {
             break;
         }
@@ -229,11 +236,18 @@ where
         }
         if changed_at.is_some_and(|at| at.elapsed() >= SETTLE) {
             changed_at = None;
-            load = true;
+            loading = true;
         }
-        if load {
-            load = false;
-            if let Some(loaded) = layout() {
+        if flags.reload.swap(false, Ordering::Relaxed) {
+            loading = true;
+        }
+        if loading {
+            loading = false;
+            let settings = load();
+            if let Some(new) = settings.style {
+                style = new;
+            }
+            if let Some(loaded) = settings.widgets {
                 let (widgets, places) = loaded.into_iter().unzip();
                 scene.widgets = widgets;
                 scene.places = places;

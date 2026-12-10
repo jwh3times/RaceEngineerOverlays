@@ -7,8 +7,13 @@
 use reo_overlay::place::{Anchor, MonitorName, Place};
 use serde::Deserialize;
 
+use crate::versioned;
+
 /// The shipped default layout.
 pub const DEFAULT: &str = include_str!("../../../data/layout.toml");
+
+/// The layout file's name in the settings folder.
+pub const FILE: &str = "layout.toml";
 
 /// The layout format this reo reads.
 const VERSION: i64 = 1;
@@ -46,12 +51,8 @@ pub enum Kind {
 /// Why a layout was rejected.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("{0}")]
-    Syntax(#[from] toml::de::Error),
-    #[error("the layout has no `version`")]
-    NoVersion,
-    #[error("layout version {0} is not one this reo reads (it reads version {VERSION})")]
-    UnknownVersion(i64),
+    #[error(transparent)]
+    File(#[from] versioned::Error),
     #[error("widget {index}: {message}")]
     Widget { index: usize, message: String },
 }
@@ -121,16 +122,7 @@ impl From<AnchorFile> for Anchor {
 
 /// Parses a layout file's text.
 pub fn parse(text: &str) -> Result<Layout, Error> {
-    // The version is read first, so a file from another reo is reported as
-    // that rather than as whatever its fields would fail on.
-    let table: toml::Table = text.parse()?;
-    match table.get("version") {
-        None => return Err(Error::NoVersion),
-        Some(toml::Value::Integer(VERSION)) => {}
-        Some(toml::Value::Integer(v)) => return Err(Error::UnknownVersion(*v)),
-        Some(_) => return Err(Error::NoVersion),
-    }
-    let file: File = table.try_into()?;
+    let file: File = versioned::parse(text, VERSION)?;
     let widgets = file
         .widget
         .into_iter()
@@ -200,17 +192,33 @@ mod tests {
     #[test]
     fn a_layout_from_another_version_is_rejected() {
         let e = parse("version = 2\n[[widget]]\nkind = \"standings\"\n").unwrap_err();
-        assert!(matches!(e, Error::UnknownVersion(2)), "{e:?}");
+        assert!(
+            matches!(
+                e,
+                Error::File(versioned::Error::UnknownVersion { found: 2, reads: 1 })
+            ),
+            "{e:?}"
+        );
         let e = parse("[[widget]]\nkind = \"relative\"\n").unwrap_err();
-        assert!(matches!(e, Error::NoVersion), "{e:?}");
+        assert!(
+            matches!(e, Error::File(versioned::Error::NoVersion)),
+            "{e:?}"
+        );
         let e = parse("version = \"1\"\n").unwrap_err();
-        assert!(matches!(e, Error::NoVersion), "{e:?}");
+        assert!(
+            matches!(e, Error::File(versioned::Error::NoVersion)),
+            "{e:?}"
+        );
+    }
+
+    fn syntax(e: &Error) -> bool {
+        matches!(e, Error::File(versioned::Error::Syntax(_)))
     }
 
     #[test]
     fn bad_syntax_is_rejected() {
         let e = parse("version = 1\n[[widget]\nkind = relative\n").unwrap_err();
-        assert!(matches!(e, Error::Syntax(_)), "{e:?}");
+        assert!(syntax(&e), "{e:?}");
     }
 
     /// A widget with `line` added after a valid kind, monitor and anchor.
@@ -225,7 +233,7 @@ mod tests {
     fn a_misspelt_or_out_of_range_setting_is_rejected() {
         for line in ["ofset = [0, 0]", "anchor2 = \"left\""] {
             let e = parse(&widget_with(line)).unwrap_err();
-            assert!(matches!(e, Error::Syntax(_)), "{line}: {e:?}");
+            assert!(syntax(&e), "{line}: {e:?}");
         }
         for line in [
             "scale = 0.0",
@@ -241,7 +249,7 @@ mod tests {
         }
         let bad_anchor = "version = 1\n[[widget]]\nkind = \"relative\"\n\
                           monitor = \"primary\"\nanchor = \"middle\"\n";
-        assert!(matches!(parse(bad_anchor), Err(Error::Syntax(_))));
+        assert!(syntax(&parse(bad_anchor).unwrap_err()));
         for monitor in ["\"\"", "\"   \""] {
             let text = format!(
                 "version = 1\n[[widget]]\nkind = \"relative\"\nmonitor = {monitor}\n\

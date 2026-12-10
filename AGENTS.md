@@ -93,16 +93,18 @@ Once a PR is open, read [docs/agents/merging.md](docs/agents/merging.md).
   `crates/overlay`.
 - `crates/overlay`: the overlay runtime: placement (`place::place`, a pure function from the
   layout and the connected monitors to surfaces and widget rectangles), click-through windows and
-  DirectComposition surfaces on the monitors that have a widget, rebuilt on a display change, and
-  the render thread, woken by the service and paced by each swap chain, which counts the frames
-  each surface presents and shows (`frames`). Depends on `crates/ui`, never on a sim.
+  DirectComposition surfaces on the monitors that have a widget, rebuilt on a display change and
+  on `Running::reload`, and the render thread, woken by the service and paced by each swap chain,
+  which loads the settings (`Settings`: the widgets and the theme) and counts the frames each
+  surface presents and shows (`frames`). Depends on `crates/ui`, never on a sim.
 - `apps/reo-app`: the end-user app (`reo-app`): wires the adapter (or a tape, for development),
-  the service, the overlay runtime and the widgets together, and reads the driver's layout file
-  from `%APPDATA%\reo\`. A windowless tray app, one instance at a time; it logs everything
-  written to stderr, with a counters line about once a minute, to `%LOCALAPPDATA%\reo\logs\`.
+  the service, the overlay runtime and the widgets together, and reads the driver's layout and
+  theme files from `%APPDATA%\reo\`, again whenever one is saved. A windowless tray app, one
+  instance at a time; it logs everything written to stderr, with a counters line about once a
+  minute, to `%LOCALAPPDATA%\reo\logs\`.
 - `apps/reo-cli`: developer CLI (`reo`).
-- `data/`: the data files reo ships, embedded in `reo-app`: the default layout (`layout.toml`),
-  copied to the driver's settings folder on first run.
+- `data/`: the data files reo ships, embedded in `reo-app`: the default layout (`layout.toml`)
+  and the default theme (`theme.toml`), each copied to the driver's settings folder on first run.
 - `docs/`: architecture and decisions; `docs/research/` holds dated research findings, and
   `docs/agents/` the settings the shared skills read.
 - `assets/brand/`: the reo icon, its SVG sources and the generated PNG and ICO files, with

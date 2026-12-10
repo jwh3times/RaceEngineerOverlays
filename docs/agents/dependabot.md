@@ -13,8 +13,9 @@ and in the scheduled review. These facts apply to this repository only.
   mutex, log pipe, console Ctrl+C handler and counters (`apps/reo-app/src/`); `windows-numerics`
   gives Direct2D its matrix and vector types (`crates/ui/src/d2d.rs`); `encoding_rs` decodes iRacing's Windows-1252 strings;
   `serde_yaml_ng` parses the session YAML (`crates/iracing/src/session.rs`); `toml`, with `serde`'s
-  derive, parses the driver's layout file (`apps/reo-app/src/layout.rs`); `thiserror` and
-  `anyhow` carry the errors; `clap` parses the `reo` CLI and `reo-app`'s flags. `zstd` compresses
+  derive, parses the driver's layout and theme files (`apps/reo-app/src/layout.rs`, `theme.rs`
+  and `versioned.rs`); `thiserror` and `anyhow` carry the errors; `clap` parses the `reo` CLI and
+  `reo-app`'s flags. `zstd` compresses
   and decompresses the blocks of a `.reo-tape` (`crates/tape/src/writer.rs`, `reader.rs`),
   building libzstd from C through `zstd-sys`; `jiff` gives the local time in a tape's default name
   (`crates/tape/src/name.rs`, `apps/reo-cli/src/record.rs`); `ctrlc` stops `reo record`.
