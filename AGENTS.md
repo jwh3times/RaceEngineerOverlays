@@ -36,13 +36,15 @@ target/release/reo session --raw --tape <tape>
 target/release/reo record --tape tapes/ai-race-10min.irdt   # convert to a .reo-tape in tapes/
 
 # Draw the overlay from a tape over the desktop (--tape and --speed are hidden
-# developer flags); Ctrl+C stops it
+# developer flags). Ctrl+C or the tray icon's Quit stops it. Only one reo-app
+# runs at a time: a second start prints "already running" and exits. It logs to
+# the terminal and to %LOCALAPPDATA%\reo\logs\reo-app.log
 target/release/reo-app --tape tapes/ai-race-10min.irdt --speed 4
 
 # Live (iRacing running)
 target/release/reo watch
 target/release/reo record                   # record to tapes/; Ctrl+C or the sim exiting stops it
-target/release/reo-app                      # waits for iRacing and draws over it; Ctrl+C stops it
+target/release/reo-app                      # waits for iRacing and draws over it; Ctrl+C or Quit stops it
 ```
 
 `rust-toolchain.toml` pins the compiler (Rust 1.100, the same as `rust-version` in `Cargo.toml`);
@@ -92,11 +94,12 @@ Once a PR is open, read [docs/agents/merging.md](docs/agents/merging.md).
 - `crates/overlay`: the overlay runtime: placement (`place::place`, a pure function from the
   layout and the connected monitors to surfaces and widget rectangles), click-through windows and
   DirectComposition surfaces on the monitors that have a widget, rebuilt on a display change, and
-  the render thread, woken by the service and paced by each swap chain. Depends on `crates/ui`,
-  never on a sim.
+  the render thread, woken by the service and paced by each swap chain, which counts the frames
+  each surface presents and shows (`frames`). Depends on `crates/ui`, never on a sim.
 - `apps/reo-app`: the end-user app (`reo-app`): wires the adapter (or a tape, for development),
   the service, the overlay runtime and the widgets together, and reads the driver's layout file
-  from `%APPDATA%\reo\`.
+  from `%APPDATA%\reo\`. A windowless tray app, one instance at a time; it logs everything
+  written to stderr, with a counters line about once a minute, to `%LOCALAPPDATA%\reo\logs\`.
 - `apps/reo-cli`: developer CLI (`reo`).
 - `data/`: the data files reo ships, embedded in `reo-app`: the default layout (`layout.toml`),
   copied to the driver's settings folder on first run.

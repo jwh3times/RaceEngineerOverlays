@@ -413,7 +413,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
- "ctrlc",
  "reo-iracing",
  "reo-irsdk",
  "reo-model",

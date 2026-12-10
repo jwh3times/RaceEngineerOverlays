@@ -1,12 +1,13 @@
 //! The Win32 runtime: the source the render thread reads, the widgets it
 //! draws, its wake event and its handle.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use reo_ui::{Style, Widget};
 
+use crate::frames::{self, SurfaceFrames, Tally};
 use crate::place::Place;
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::System::Threading::{CreateEventW, SetEvent};
@@ -72,6 +73,7 @@ impl Wake {
 pub struct Running {
     stop: Arc<AtomicBool>,
     wake: Wake,
+    frames: Arc<Mutex<Tally>>,
     thread: JoinHandle<Result<()>>,
 }
 
@@ -82,6 +84,12 @@ impl Running {
         self.stop.store(true, Ordering::Relaxed);
         self.wake.wake();
         self.thread.join()
+    }
+
+    /// Replaces `into` with the frames each monitor's surface presented and
+    /// showed since the last take, counted to within about a second.
+    pub fn take_frames(&self, into: &mut Vec<SurfaceFrames>) {
+        frames::lock(&self.frames).take(into);
     }
 
     /// Whether the render thread has ended on its own, after an error.
@@ -107,8 +115,15 @@ where
     let stop = Arc::new(AtomicBool::new(false));
     let stopping = stop.clone();
     let waker = wake.clone();
+    let frames = Arc::new(Mutex::new(Tally::default()));
+    let counted = frames.clone();
     let thread = std::thread::Builder::new()
         .name("reo-render".into())
-        .spawn(move || crate::render::run(source, layout, style, &waker, &stopping))?;
-    Ok(Running { stop, wake, thread })
+        .spawn(move || crate::render::run(source, layout, style, &waker, &stopping, &counted))?;
+    Ok(Running {
+        stop,
+        wake,
+        frames,
+        thread,
+    })
 }

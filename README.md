@@ -19,13 +19,28 @@ tapes (`reo record`). The telemetry service publishes one snapshot per sim tick,
 state Relative needs, and `reo check` runs it over a whole tape. The overlay app, `reo-app`, draws
 the first widget, Relative, over iRacing: a dark timing slab of the nearest cars ahead and behind,
 each with its class colour, licence, iRating and time, the driver's row in amber, cars lapping or
-lapped in their own colours and cars in the pits faded. For now it runs from a terminal and stops
-with Ctrl+C. The rest of the route's fourth slice reloads the layout when it is saved, and adds a
-notification-area icon.
+lapped in their own colours and cars in the pits faded. The rest of the route's fourth slice
+reloads the layout when it is saved.
+
+## Running `reo-app`
+
+Start `reo-app.exe` before or after iRacing, and leave it running: it waits for the sim, and shows
+its widgets only while you're in a session. It has no window. Its icon in the notification area
+has **Open settings folder**, which opens `%APPDATA%\reo\`, and **Quit**, which stops it. Only one
+runs at a time: starting it again leaves the first one running. It needs Windows 10 22H2 or
+Windows 11. Until the install slice, the release zip carries only the `reo` CLI: build `reo-app`
+from source (below).
+
+Run iRacing in **borderless** or **windowed** mode. Exclusive fullscreen draws over every other
+window, overlays included, so reo can't show over it.
+
+`reo-app` logs to `%LOCALAPPDATA%\reo\logs\reo-app.log`, and keeps the previous run's log beside it
+as `reo-app.1.log`; attach both to a bug report. About once a minute the log gets a counters line:
+frames presented and shown on each monitor, the CPU each thread used, and private memory.
 
 `reo-app` places its widgets from a layout file, `%APPDATA%\reo\layout.toml`, which it writes from
 the shipped default on its first run. The file puts each widget on a monitor (`primary`, or a
-monitor's device path, which `reo-app` prints for each monitor it finds), at an anchor with an
+monitor's device path, which `reo-app` logs for each monitor it finds), at an anchor with an
 offset and a scale; its comments describe every setting. `reo-app` reads it at start and whenever a
 monitor is added or removed or changes resolution or scaling. A widget whose monitor isn't
 connected is left out until the monitor returns. The format will change when edit mode arrives.
