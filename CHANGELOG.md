@@ -15,6 +15,12 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.39] - 2026-12-09
+
+### Changed
+
+- Relative takes on reo's full timing-slab look. Each row marks the car's class with a bar on its left edge and its car number in the sim's class colour, and shows the driver's licence chip (class and safety rating on the licence colour, left out for AI drivers and when the sim gives no licence) and iRating in thousands (`2.4k`). The driver's own row has an amber band and bar; a car lapping the driver has its name in red, and a car the driver is lapping in blue; a car on pit road, in its stall or approaching the pits is dimmed and tagged `PIT`. The header shows the driver's lap with the time left in a timed session, or out of the total in a lap race. Relative redraws only when what it shows changes, and a redraw lays out no text it has drawn before (#84)
+
 ## [0.1.38] - 2026-12-09
 
 ### Changed
