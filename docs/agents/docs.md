@@ -6,8 +6,9 @@
   CLI's main commands; for users and contributors. Update when a `reo` command or flag changes
   (`apps/reo-cli/src/main.rs`), when what `reo-app` shows or how it starts and stops changes
   (`apps/reo-app/src/main.rs`), when the release zip's contents change
-  (`.github/workflows/release.yml`'s `package` job), or when a build step or the toolchain pin
-  (`rust-toolchain.toml`) changes.
+  (`.github/workflows/release.yml`'s `package` job), when a build step or the toolchain pin
+  (`rust-toolchain.toml`) changes, or when a shipped data file under `data/` (the default layout
+  and theme) is added, removed or changes what it holds.
 - `CONTRIBUTING.md`: how to contribute, the checks a PR passes, the licence of contributions and
   the DCO sign-off. Update when the checks CI runs change (`.github/workflows/ci.yml`) or the
   contribution process does.
@@ -27,7 +28,8 @@
 - `docs/ARCHITECTURE.md`: goals, the stack decision, the performance budget, the crates, the
   measured numbers and the route to 1.0. Update when a crate is added or its role changes
   (`Cargo.toml` members, and the table's "Lands in" column), a measurement is retaken, the budget
-  changes, or a slice of the route lands or moves.
+  changes, a slice of the route lands or moves, or a shipped data file under `data/` is added,
+  removed or changes what it holds.
 - `docs/adr/*.md`: architecture decision records, one decision each with the reason it was made.
   Add one when a decision is hard to reverse and would surprise a reader; supersede rather than
   rewrite.
@@ -36,8 +38,8 @@
   date; a new investigation adds a file rather than rewriting one.
 - `AGENTS.md`: guidance for every coding agent: what this is, commands, layout, the rules for every
   change, the development flow and the agent skills. Update when a command, a crate or a rule
-  changes, the toolchain pins do (`rust-toolchain.toml`, `.nvmrc`), or `.claude/settings.json`
-  does. The `shared:` blocks are written by `scripts/sync-agents.mjs`; never edit them here.
+  changes, a shipped data file under `data/` is added or removed (Layout), the toolchain pins do
+  (`rust-toolchain.toml`, `.nvmrc`), or `.claude/settings.json` does. The `shared:` blocks are written by `scripts/sync-agents.mjs`; never edit them here.
 - `CLAUDE.md`: imports `AGENTS.md` for Claude Code. `owner-only`.
 - `assets/brand/README.md`: the reo icon's files, its two designs, its colours and how to
   regenerate and link them. Update when an icon file is added, removed or renamed, or a colour or
@@ -50,7 +52,9 @@
   tag rulesets do.
 - `docs/agents/dependabot.md`: what reviewing a Dependabot pull request takes here, read by the
   `dependabot` skill. Update when `.github/dependabot.yml`, a workflow's toolchain or install steps,
-  `rust-toolchain.toml`, `.nvmrc` or the workspace's main dependencies change.
+  `rust-toolchain.toml`, `.nvmrc` or the workspace's main dependencies change, or when a
+  dependency is newly used in another file or for another job (the file lists what each is used
+  for, and where).
 - `docs/agents/guard.md`: the commands `scripts/guard.mjs` denies or asks about here, and the
   paths it protects, on top of its universal rules. Update when a never-remove path in
   `docs/agents/workspace.md` changes, or a new kind of private recording appears.

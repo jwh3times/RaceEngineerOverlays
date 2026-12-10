@@ -26,8 +26,8 @@ pub struct Thread {
 }
 
 /// Lowers the whole process below normal priority, so every thread reo
-/// starts, the service's, the render thread and the session parser's, runs
-/// below normal and never takes time from the sim. No thread raises itself.
+/// starts, the main thread included, runs below normal and never takes time
+/// from the sim. No thread raises itself.
 pub fn lower_priority() -> windows::core::Result<()> {
     // SAFETY: changes this process's own priority class.
     unsafe { SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS) }
