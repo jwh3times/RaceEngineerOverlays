@@ -21,6 +21,8 @@ mod relative;
 use relative::ClassLapTimes;
 pub use relative::{Relative, RelativeCar};
 
+pub mod testing;
+
 /// Whether a sim is connected, and how far its session has got.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ConnectionState {

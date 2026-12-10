@@ -1,0 +1,19 @@
+[package]
+name = "reo-widgets"
+description = "reo's widgets, one module each: what each shows from the telemetry service's snapshot, and how it draws"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+reo-model.workspace = true
+reo-service.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+reo-ui.workspace = true
+
+[lints]
+workspace = true

@@ -7,13 +7,16 @@ and in the scheduled review. These facts apply to this repository only.
 
 - **The Rust workspace** (`Cargo.toml`, `Cargo.lock`, `crates/*`, `apps/*`): sim-racing overlays,
   Windows-only. `windows` maps iRacing's shared memory and opens its data-valid event
-  (`crates/irsdk/src/windows.rs`); `encoding_rs` decodes iRacing's Windows-1252 strings;
+  (`crates/irsdk/src/windows.rs`), and draws the overlay: Direct3D 11, Direct2D and DirectWrite in
+  `crates/ui/src/d2d.rs`, and the click-through window, DXGI swap chain and DirectComposition in
+  `crates/overlay/src/window.rs` and `render.rs`; `windows-numerics` gives Direct2D its matrix
+  and vector types (`crates/ui/src/d2d.rs`); `encoding_rs` decodes iRacing's Windows-1252 strings;
   `serde_yaml_ng` parses the session YAML (`crates/iracing/src/session.rs`); `thiserror` and
-  `anyhow` carry the errors; `clap` parses the `reo` CLI. `zstd` compresses and decompresses the
-  blocks of a `.reo-tape` (`crates/tape/src/writer.rs`, `reader.rs`), building libzstd from C
-  through `zstd-sys`; `jiff` gives the local time in a tape's default name
-  (`crates/tape/src/name.rs`, `apps/reo-cli/src/record.rs`); `ctrlc` stops `reo record`.
-  `triple_buffer` is the telemetry service's lock-free hand-off of the newest snapshot to its
+  `anyhow` carry the errors; `clap` parses the `reo` CLI and `reo-app`'s flags. `zstd` compresses
+  and decompresses the blocks of a `.reo-tape` (`crates/tape/src/writer.rs`, `reader.rs`),
+  building libzstd from C through `zstd-sys`; `jiff` gives the local time in a tape's default name
+  (`crates/tape/src/name.rs`, `apps/reo-cli/src/record.rs`); `ctrlc` stops `reo record` and
+  `reo-app`. `triple_buffer` is the telemetry service's lock-free hand-off of the newest snapshot to its
   reader (`crates/service/src/lib.rs`).
 - **Toolchain:** `rust-toolchain.toml` pins Rust 1.100, the same as `rust-version` in Cargo.toml
   (the MSRV). Dependabot does not bump it.
@@ -38,8 +41,10 @@ and in the scheduled review. These facts apply to this repository only.
 
 - **`windows`, on any bump.** Its `0.x` minors are breaking: feature names, handle types and
   function signatures move (`OpenFileMappingW`, `MapViewOfFile`, `VirtualQuery`, `OpenEventW`,
-  `WaitForSingleObject` in `crates/irsdk/src/windows.rs`). CI builds that code, but no test opens
-  a real iRacing mapping.
+  `WaitForSingleObject` in `crates/irsdk/src/windows.rs`; the Direct2D, DirectWrite, DXGI and
+  DirectComposition calls in `crates/ui/src/d2d.rs` and `crates/overlay/src/`). CI builds that
+  code, but no test opens a real iRacing mapping, and no test opens a window, a swap chain or a
+  DirectComposition surface: the drawing tests draw offscreen on Direct2D's software device (WARP).
 - **`serde_yaml_ng`, on any bump.** iRacing's session YAML is not always valid YAML, and the
   parser's leniency is what `reo_iracing::session::sanitize` relies on; a change in what it
   accepts reaches every driver name.
@@ -56,10 +61,12 @@ and in the scheduled review. These facts apply to this repository only.
 ## Where to look
 
 - `Cargo.toml`'s `[workspace.dependencies]` (versions and the `windows` feature list) and
-  `[workspace.lints]`.
-- `crates/irsdk/src/windows.rs` (windows), `crates/irsdk/src/layout.rs`,
-  `crates/irsdk/src/client.rs` and `crates/irsdk/src/testing.rs` (encoding_rs),
-  `crates/iracing/src/session.rs` (serde_yaml_ng), `apps/reo-cli/src/main.rs` (clap, anyhow),
+  `[workspace.lints]`; each crate adds its own `windows` features in its `Cargo.toml`
+  (`crates/ui`, `crates/overlay`, `apps/reo-app`).
+- `crates/irsdk/src/windows.rs`, `crates/overlay/src/render.rs` and `window.rs`, and
+  `apps/reo-app/src/main.rs` (windows), `crates/ui/src/d2d.rs` (windows, windows-numerics),
+  `crates/irsdk/src/layout.rs`, `crates/irsdk/src/client.rs` and `crates/irsdk/src/testing.rs`
+  (encoding_rs), `crates/iracing/src/session.rs` (serde_yaml_ng), `apps/reo-cli/src/main.rs` (clap, anyhow),
   `crates/tape/src/writer.rs` and `reader.rs` (zstd), `crates/tape/src/name.rs` and
   `apps/reo-cli/src/record.rs` (jiff, ctrlc), `crates/service/src/lib.rs` (triple_buffer).
 - The `with:` inputs in `ci.yml` and `release.yml`.
@@ -81,10 +88,12 @@ and in the scheduled review. These facts apply to this repository only.
 
 ## Playbook
 
-- **`windows` minor (0.x):** read its release notes, then search `crates/irsdk/src/windows.rs` for
-  each changed API and check the feature list in `Cargo.toml`. Gates: the Resolution build,
-  `cargo clippy` and `cargo test --workspace --locked`. Ask the maintainer to run `reo watch`
-  against a live iRacing session before merging.
+- **`windows` minor (0.x):** read its release notes, then search `crates/irsdk/src/windows.rs`,
+  `crates/ui/src/d2d.rs`, `crates/overlay/src/` and `apps/reo-app/src/main.rs` for each changed
+  API, and check the feature lists in `Cargo.toml` and the crates' own. Gates: the Resolution
+  build, `cargo clippy` and `cargo test --workspace --locked`. Ask the maintainer to run
+  `reo watch` against a live iRacing session, and `reo-app --tape <tape>` to see the overlay draw,
+  before merging.
 - **GitHub Actions major:** NEEDS EFFORT only when a removed or renamed input, or a changed default,
   reaches a `with:` input; name the step. The inputs in use: `actions/checkout` (`fetch-depth: 0`,
   `ref`, `token`, `persist-credentials: false`), `actions/setup-node` (`node-version-file: .nvmrc`),

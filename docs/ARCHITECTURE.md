@@ -111,12 +111,12 @@ The convention: libraries go in `crates/<name>` as package `reo-<name>`, and bin
 | `crates/irsdk` (`reo-irsdk`) | iRacing shared-memory reader: header and variable table parsing, torn-read-safe row copies, typed `Var<T>` handles, the Windows mapping and event. Includes `testing::ImageBuilder` for synthetic images. | exists |
 | `crates/iracing` (`reo-iracing`) | Adapter: maps SDK variables and session YAML onto `reo-model`; `IRacingSource` handles connecting and reconnecting, and decodes and parses each session-YAML revision on a worker thread it owns, so the poll only copies the text out of shared memory. | exists |
 | `apps/reo-cli` (`reo`) | Developer CLI: `watch`, `vars`, `session` (live or from a tape), `check` (runs a whole tape through the adapter and the telemetry service and reports timings and sanity statistics) and `record` (records a live run, or converts a tape, to a `.reo-tape`). Later `measure`. | exists |
-| `crates/tape` (`reo-tape`) | reo's tape format (`.reo-tape`), the recorder and the player, and the read-only `.irdt` reader moved out of the CLI. The player detects the format and rebuilds the shared-memory image, so the real reader and adapter run on it. Used by the CLI, and by the app later. | exists |
-| `crates/service` (`reo-service`) | The telemetry service: the per-tick snapshot (telemetry, the shared session description, the connection state and the session reset count), Relative's derived state, and the latest-value hand-off, a triple buffer read through one `Reader`. It runs on its own `reo-service` thread, or one step at a time for `reo check` and the tests. Depends only on `reo-model`, so `reo check` can test it against tapes. | exists |
-| `crates/ui` (`reo-ui`) | Layout, text, the style table and themes on Direct2D and DirectWrite, and the `Widget` trait. Knows nothing of windows, monitors or sims, so a widget can be drawn offscreen in a test. | slice 4 |
-| `crates/overlay` (`reo-overlay`) | The runtime: one click-through window and DirectComposition surface per monitor, the render thread, pacing, placing widgets, and edit mode's mouse handling. Depends on `reo-ui`, never on a sim. | slice 4 |
-| `crates/widgets` (`reo-widgets`) | Every widget, one module each. Depends on `reo-model`, the service's snapshot and `reo-ui`; never on a sim crate or on `reo-overlay`. | slice 4 |
-| `apps/reo-app` | The end-user app: wires the adapter, service, runtime and widgets together. What the installer ships. Its exe name waits for the product name. | slice 4 |
+| `crates/tape` (`reo-tape`) | reo's tape format (`.reo-tape`), the recorder and the player, and the read-only `.irdt` reader moved out of the CLI. The player detects the format and rebuilds the shared-memory image, so the real reader and adapter run on it. Used by the CLI, and by `reo-app`'s developer `--tape`. | exists |
+| `crates/service` (`reo-service`) | The telemetry service: the per-tick snapshot (telemetry, the shared session description, the connection state and the session reset count), Relative's derived state, and the latest-value hand-off, a triple buffer read through one `Reader`. It runs on its own `reo-service` thread, or one step at a time for `reo check` and the tests. Its `testing` module is the scripted `TelemetrySource` the service's and the widgets' tests run on. Depends only on `reo-model`, so `reo check` can test it against tapes. | exists |
+| `crates/ui` (`reo-ui`) | Text and the style table on Direct2D and DirectWrite, and the `Widget` trait: `Style` carries the default theme, and a widget draws on a `Canvas` over a `Gpu`'s devices. Knows nothing of windows, monitors or sims, so a widget can be drawn offscreen in a test (`Offscreen`, on WARP). Later: layout, and themes from data files. | exists |
+| `crates/overlay` (`reo-overlay`) | The runtime: a click-through window and DirectComposition surface, and the `reo-render` thread, woken by the service after each publish and paced on each swap chain's frame-latency waitable. It draws nothing while its `Source` says not to (in `reo-app`, while the sim isn't connected), and redraws a surface only when a widget on it changed. Depends on `reo-ui`, never on a sim. One surface on the primary monitor for now; later one per monitor in use, placing widgets from the layout, and edit mode's mouse handling. | exists |
+| `crates/widgets` (`reo-widgets`) | Every widget, one module each; Relative so far. Each builds a view from the service's `Snapshot` and draws it with `reo-ui`. Depends on `reo-model`, `reo-service` and `reo-ui`; never on a sim crate or on `reo-overlay`. | exists |
+| `apps/reo-app` (`reo-app`) | The end-user app: wires the iRacing adapter, the service, the runtime and the widgets together, per-monitor DPI aware and below normal priority. Hidden developer flags, `--tape <file> --speed N`, play a tape instead of the live sim. It runs from a terminal and stops with Ctrl+C for now. What the installer ships. Its exe name waits for the product name. | exists |
 | `crates/lmudata`, `crates/lmu` | LMU's reader and adapter, mirroring iRacing's pair. | after 1.0 |
 | `crates/feed` | The optional localhost feed. | after 1.0 |
 
@@ -171,8 +171,8 @@ replay keeps the session-info region length the sim reports (512 KiB, with the
   almost level with the driver can get a time whose sign disagrees with its place in the order (by
   up to 0.33 s), because each class has its own estimated-time profile.
 - `reo check` counts 32,051 ticks with a car being lapped, almost all from the pace car, which sits
-  in its pit stall with a stuck lap count. Relative keeps the pace car in the order; the widget
-  (slice 4) is to filter it out by its driver entry (`DriverEntry::is_pace_car`).
+  in its pit stall with a stuck lap count. The service's Relative keeps the pace car in the order;
+  the Relative widget leaves it out by its driver entry (`DriverEntry::is_pace_car`).
 
 **The stack spike** (2026-12-04). It drew 13 Relative widgets on the rig against live iRacing,
 measured with PresentMon 2.6.0. Each figure is the change in the sim's mean frame time from the
@@ -279,7 +279,18 @@ map (2026-11-27 to 2026-12-07), which holds the decision behind each step.
      [the visual identity decision](https://github.com/jwh3times/RaceEngineerOverlays/issues/64#issuecomment-7539162121):
      a dark slab of rows in Bahnschrift SemiCondensed with tabular figures, each car's class in the
      sim's class colour, and the driver's row in amber.
-   - **Open:** displays: placing widgets across the triples and on a single monitor.
+   - **Displays,** as decided in
+     [the slice's spec](https://github.com/jwh3times/RaceEngineerOverlays/issues/64):
+     - The layout places each widget on a named monitor, at one of nine anchors with an offset and
+       a scale. A monitor is named by its device path from Windows' display configuration, which
+       survives reboots and tells identical monitors apart, or by `primary`.
+     - Sizes and offsets are device-independent pixels, scaled by each monitor's DPI; the process
+       is per-monitor DPI aware (v2).
+     - Only a monitor with a widget gets a surface. A widget whose monitor isn't connected is
+       skipped, never moved, and comes back with its monitor; a display change re-runs placement.
+       Surround, or any spanned display, is one wide monitor.
+     - The layout and the theme are versioned TOML files, hot-reloaded from the driver's settings
+       folder and copied there from `data/` on first run, until edit mode settles the format.
 5. **`reo measure`.** The CLI subcommand that checks the [budget](#performance-budget). It must
    come before the first promoted release.
 6. **Install and update.** This slice ends with the **first promoted alpha**.

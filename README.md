@@ -14,10 +14,12 @@ for the budget, the stack decision, the measurements so far and the route to 1.0
 Early. The telemetry core is done: it reads iRacing's shared memory (about 1.2 µs per tick) and
 maps it onto a sim-agnostic model. The stack is chosen after a live spike on the rig: native
 Direct2D, one surface per monitor. The model calls the person racing the driver, and a car not on
-the lap has no lap position (`None`), not iRacing's `-1` sentinel. There are no widgets yet. reo
-records and replays its own tapes (`reo record`). The telemetry service publishes one snapshot per
-sim tick, with the derived state Relative needs, and `reo check` runs it over a whole tape. The
-next step is the route's fourth slice: the overlay runtime and Relative.
+the lap has no lap position (`None`), not iRacing's `-1` sentinel. reo records and replays its own
+tapes (`reo record`). The telemetry service publishes one snapshot per sim tick, with the derived
+state Relative needs, and `reo check` runs it over a whole tape. The overlay app, `reo-app`, draws
+the first widget, a bare Relative, over iRacing on the primary monitor; for now it runs from a
+terminal and stops with Ctrl+C. The rest of the route's fourth slice adds Relative's full look, a
+layout file that places widgets on any monitor, and a notification-area icon.
 
 ## The `reo` CLI
 
@@ -55,6 +57,7 @@ Windows, with the Rust toolchain from [rustup](https://rustup.rs/). `rust-toolch
 
 ```bash
 cargo build --release --locked -p reo-cli    # target/release/reo.exe
+cargo build --release --locked -p reo-app    # target/release/reo-app.exe, the overlay app
 cargo test --workspace --locked
 ```
 
