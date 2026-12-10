@@ -1,5 +1,6 @@
 //! The render thread: its surfaces, its wait, and its draw.
 
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -13,10 +14,11 @@ use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_ALPHA_MODE_PREMULTIPLIED, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC,
 };
 use windows::Win32::Graphics::Dxgi::{
-    CreateDXGIFactory2, DXGI_CREATE_FACTORY_FLAGS, DXGI_PRESENT, DXGI_SCALING_STRETCH,
-    DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT,
-    DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL, DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIFactory2, IDXGIOutput,
-    IDXGISurface, IDXGISwapChain1, IDXGISwapChain2,
+    CreateDXGIFactory2, DXGI_CREATE_FACTORY_FLAGS, DXGI_ERROR_FRAME_STATISTICS_DISJOINT,
+    DXGI_FRAME_STATISTICS, DXGI_PRESENT, DXGI_SCALING_STRETCH, DXGI_SWAP_CHAIN_DESC1,
+    DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT, DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
+    DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIFactory2, IDXGIOutput, IDXGISurface, IDXGISwapChain1,
+    IDXGISwapChain2,
 };
 use windows::Win32::System::Threading::WaitForSingleObjectEx;
 use windows::Win32::UI::HiDpi::{
@@ -28,6 +30,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::Interface;
 
+use crate::frames::{self, Shown, Tally};
 use crate::place::{self, Monitor, MonitorName, Place, SurfacePlan, WidgetPlan};
 use crate::runtime::{BoxedWidget, Result, Source, Wake};
 use crate::window::{self, Window};
@@ -50,6 +53,9 @@ const IDLE_WAIT_MS: u32 = 1000;
 /// half made.
 const SETTLE: Duration = Duration::from_millis(250);
 
+/// How often the render thread adds its frame counts to the shared tally.
+const FLUSH: Duration = Duration::from_secs(1);
+
 /// One swap chain, composed into one monitor's window, and the widgets on it.
 struct Surface {
     swap: IDXGISwapChain1,
@@ -58,6 +64,13 @@ struct Surface {
     /// take another frame. The surface owns the handle and closes it on drop.
     wait: HANDLE,
     widgets: Vec<WidgetPlan>,
+    /// The device path of the monitor it is on.
+    monitor: String,
+    /// Frames presented and shown since the last flush to the tally.
+    presented: u64,
+    shown: u64,
+    /// Counts the frames shown, from its swap chain's frame statistics.
+    on_screen: Shown,
     /// Something on it changed and has not been presented.
     pending: bool,
     /// Its waitable object was consumed by a wait, so it can take a frame now.
@@ -97,8 +110,9 @@ struct Scene<D> {
 impl<D> Scene<D> {
     /// Places the widgets on the monitors connected now and builds a surface
     /// for each monitor with a widget on it, replacing the old surfaces.
-    fn rebuild(&mut self, devices: &Devices, style: &Style) -> Result<()> {
+    fn rebuild(&mut self, devices: &Devices, style: &Style, frames: &Mutex<Tally>) -> Result<()> {
         // The old windows go first, so no monitor shows two at once.
+        flush(&mut self.surfaces, frames);
         self.surfaces.clear();
         let monitors = window::monitors();
         for m in &monitors {
@@ -151,6 +165,7 @@ impl<D> Scene<D> {
                 Err(e) => eprintln!("reo-overlay: no surface on monitor {}: {e}", monitor.path),
             }
         }
+        frames::lock(frames).set_surfaces(self.surfaces.iter().map(|s| s.monitor.as_str()));
         // SAFETY: commits the visual tree just built, on its own thread.
         unsafe { devices.dcomp.Commit()? };
         Ok(())
@@ -163,6 +178,7 @@ pub(crate) fn run<S, L>(
     style: Style,
     wake: &Wake,
     stop: &AtomicBool,
+    frames: &Mutex<Tally>,
 ) -> Result<()>
 where
     S: Source,
@@ -202,6 +218,7 @@ where
     // tick allocates nothing.
     let mut handles: Vec<HANDLE> = Vec::new();
     let mut waiting: Vec<usize> = Vec::new();
+    let mut flushed_at = Instant::now();
 
     while !stop.load(Ordering::Relaxed) {
         if !pump_messages() {
@@ -227,7 +244,7 @@ where
                     w.update(data);
                 }
             }
-            scene.rebuild(&devices, &style)?;
+            scene.rebuild(&devices, &style, frames)?;
         }
 
         let (data, is_new) = source.read();
@@ -263,6 +280,10 @@ where
                 s.ready = false;
             }
         }
+        if flushed_at.elapsed() >= FLUSH {
+            flushed_at = Instant::now();
+            flush(&mut scene.surfaces, frames);
+        }
 
         // Sleep until woken, until a waiting surface can take a frame, until a
         // window message arrives, or until changed displays have settled. A
@@ -289,7 +310,47 @@ where
             scene.surfaces[waiting[k - 1]].ready = true;
         }
     }
+    flush(&mut scene.surfaces, frames);
     Ok(())
+}
+
+/// Adds each surface's frames since the last flush to `frames`. Allocates
+/// nothing once each monitor is in the tally.
+fn flush(surfaces: &mut [Surface], frames: &Mutex<Tally>) {
+    let mut tally = frames::lock(frames);
+    for s in surfaces {
+        s.flush_into(&mut tally);
+    }
+}
+
+impl Surface {
+    /// Counts the frames its swap chain put on screen since the last sample,
+    /// from its frame statistics.
+    fn sample(&mut self) {
+        let mut stats = DXGI_FRAME_STATISTICS::default();
+        // SAFETY: reads the statistics of a swap chain this thread owns into
+        // a local.
+        match unsafe { self.swap.GetFrameStatistics(&mut stats) } {
+            Ok(()) => {
+                self.shown += self
+                    .on_screen
+                    .sample(stats.PresentCount, stats.PresentRefreshCount)
+            }
+            Err(e) if e.code() == DXGI_ERROR_FRAME_STATISTICS_DISJOINT => self.on_screen.disjoint(),
+            // None yet (nothing presented), or none to be had: nothing is
+            // counted.
+            Err(_) => {}
+        }
+    }
+
+    /// Adds its frames since the last flush to `tally`, sampling first so a
+    /// frame shown since the last present counts, and starts counting again.
+    fn flush_into(&mut self, tally: &mut Tally) {
+        self.sample();
+        tally.add(&self.monitor, self.presented, self.shown);
+        self.presented = 0;
+        self.shown = 0;
+    }
 }
 
 /// Dispatches every waiting window message. Returns `false` on `WM_QUIT`.
@@ -312,7 +373,7 @@ fn pump_messages() -> bool {
 /// doesn't show) and presents it.
 fn draw<D>(
     gpu: &mut Gpu,
-    surface: &Surface,
+    surface: &mut Surface,
     widgets: &[BoxedWidget<D>],
     style: &Style,
     shows: bool,
@@ -329,7 +390,15 @@ fn draw<D>(
     }
     canvas.end()?;
     // SAFETY: presents the swap chain this thread drew into.
-    unsafe { surface.swap.Present(PRESENT_INTERVAL, DXGI_PRESENT(0)).ok() }
+    unsafe {
+        surface
+            .swap
+            .Present(PRESENT_INTERVAL, DXGI_PRESENT(0))
+            .ok()?
+    };
+    surface.presented += 1;
+    surface.sample();
+    Ok(())
 }
 
 /// A surface on `monitor`, the size and place `plan` gives it.
@@ -378,6 +447,10 @@ fn new_surface(devices: &Devices, monitor: &Monitor, plan: SurfacePlan) -> Resul
             target,
             wait,
             widgets: plan.widgets,
+            monitor: monitor.path.clone(),
+            presented: 0,
+            shown: 0,
+            on_screen: Shown::default(),
             pending: true,
             ready: false,
             _visual: visual,

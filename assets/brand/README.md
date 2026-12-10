@@ -6,7 +6,7 @@ tile. It stands for overlays on top of the sim.
 | File | Design | Use |
 | --- | --- | --- |
 | `favicon.svg` | small (16-unit grid) | browser tab icon |
-| `favicon.ico` | small at 16 and 32 px, detailed at 48 and 256 px | older browsers; a Windows executable or tray icon |
+| `favicon.ico` | small at 16 and 32 px, detailed at 48 and 256 px | older browsers; `reo-app`'s tray icon, embedded at build (`apps/reo-app/src/tray.rs`) |
 | `favicon-16.png`, `favicon-32.png`, `favicon-512.png` | small | single sizes |
 | `icon.svg` | detailed (32-unit grid) | the master for large sizes |
 | `icon-48.png` to `icon-1024.png` | detailed | touch and manifest icons; `icon-1024.png` is the 1024 px source for building an app's icon set |
