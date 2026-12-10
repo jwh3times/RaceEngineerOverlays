@@ -9,15 +9,16 @@ and in the scheduled review. These facts apply to this repository only.
   Windows-only. `windows` maps iRacing's shared memory and opens its data-valid event
   (`crates/irsdk/src/windows.rs`), and draws the overlay: Direct3D 11, Direct2D and DirectWrite in
   `crates/ui/src/d2d.rs`, and the click-through window, DXGI swap chain and DirectComposition in
-  `crates/overlay/src/window.rs` and `render.rs`; `windows-numerics` gives Direct2D its matrix
-  and vector types (`crates/ui/src/d2d.rs`); `encoding_rs` decodes iRacing's Windows-1252 strings;
+  `crates/overlay/src/window.rs` and `render.rs`, and runs `reo-app`'s tray icon, single-instance
+  mutex, log pipe, console Ctrl+C handler and counters (`apps/reo-app/src/`); `windows-numerics`
+  gives Direct2D its matrix and vector types (`crates/ui/src/d2d.rs`); `encoding_rs` decodes iRacing's Windows-1252 strings;
   `serde_yaml_ng` parses the session YAML (`crates/iracing/src/session.rs`); `toml`, with `serde`'s
   derive, parses the driver's layout file (`apps/reo-app/src/layout.rs`); `thiserror` and
   `anyhow` carry the errors; `clap` parses the `reo` CLI and `reo-app`'s flags. `zstd` compresses
   and decompresses the blocks of a `.reo-tape` (`crates/tape/src/writer.rs`, `reader.rs`),
   building libzstd from C through `zstd-sys`; `jiff` gives the local time in a tape's default name
-  (`crates/tape/src/name.rs`, `apps/reo-cli/src/record.rs`); `ctrlc` stops `reo record` and
-  `reo-app`. `triple_buffer` is the telemetry service's lock-free hand-off of the newest snapshot to its
+  (`crates/tape/src/name.rs`, `apps/reo-cli/src/record.rs`); `ctrlc` stops `reo record`.
+  `triple_buffer` is the telemetry service's lock-free hand-off of the newest snapshot to its
   reader (`crates/service/src/lib.rs`).
 - **Toolchain:** `rust-toolchain.toml` pins Rust 1.100, the same as `rust-version` in Cargo.toml
   (the MSRV). Dependabot does not bump it.
@@ -65,7 +66,7 @@ and in the scheduled review. These facts apply to this repository only.
   `[workspace.lints]`; each crate adds its own `windows` features in its `Cargo.toml`
   (`crates/ui`, `crates/overlay`, `apps/reo-app`).
 - `crates/irsdk/src/windows.rs`, `crates/overlay/src/render.rs`, `runtime.rs` and `window.rs`,
-  and `apps/reo-app/src/main.rs` (windows), `crates/ui/src/d2d.rs` (windows, windows-numerics),
+  and `apps/reo-app/src/` (windows), `crates/ui/src/d2d.rs` (windows, windows-numerics),
   `crates/irsdk/src/layout.rs`, `crates/irsdk/src/client.rs` and `crates/irsdk/src/testing.rs`
   (encoding_rs), `crates/iracing/src/session.rs` (serde_yaml_ng), `apps/reo-cli/src/main.rs` (clap, anyhow),
   `crates/tape/src/writer.rs` and `reader.rs` (zstd), `crates/tape/src/name.rs` and
@@ -91,7 +92,7 @@ and in the scheduled review. These facts apply to this repository only.
 ## Playbook
 
 - **`windows` minor (0.x):** read its release notes, then search `crates/irsdk/src/windows.rs`,
-  `crates/ui/src/d2d.rs`, `crates/overlay/src/` and `apps/reo-app/src/main.rs` for each changed
+  `crates/ui/src/d2d.rs`, `crates/overlay/src/` and `apps/reo-app/src/` for each changed
   API, and check the feature lists in `Cargo.toml` and the crates' own. Gates: the Resolution
   build, `cargo clippy` and `cargo test --workspace --locked`. Ask the maintainer to run
   `reo watch` against a live iRacing session, and `reo-app --tape <tape>` to see the overlay draw,

@@ -28,7 +28,8 @@ Start `reo-app.exe` before or after iRacing, and leave it running: it waits for 
 its widgets only while you're in a session. It has no window. Its icon in the notification area
 has **Open settings folder**, which opens `%APPDATA%\reo\`, and **Quit**, which stops it. Only one
 runs at a time: starting it again leaves the first one running. It needs Windows 10 22H2 or
-Windows 11.
+Windows 11. Until the install slice, the release zip carries only the `reo` CLI: build `reo-app`
+from source (below).
 
 Run iRacing in **borderless** or **windowed** mode. Exclusive fullscreen draws over every other
 window, overlays included, so reo can't show over it.
