@@ -1,7 +1,8 @@
 //! AGENTS.md rule 2: no allocation per tick on hot paths. Once warmed up,
 //! rebuilding Relative's view from a new snapshot and redrawing it allocate
-//! nothing on the heap, and lay out no text that was drawn before. This binary counts heap allocations made by its test
-//! thread, so it has its own global allocator.
+//! nothing on the heap, and lay out no text that was drawn before. This
+//! binary counts heap allocations made by its test thread, so it has its own
+//! global allocator.
 
 #![cfg(windows)]
 
