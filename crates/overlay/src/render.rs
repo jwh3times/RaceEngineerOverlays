@@ -1,6 +1,7 @@
 //! The render thread: its surfaces, its wait, and its draw.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use reo_ui::{Gpu, Size, Style};
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
@@ -27,8 +28,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::Interface;
 
-use crate::window::{self, Monitor, OverlayWindow};
-use crate::{BoxedWidget, Result, Source, Wake};
+use crate::place::{self, Monitor, MonitorName, Place, SurfacePlan, WidgetPlan};
+use crate::runtime::{BoxedWidget, Result, Source, Wake};
+use crate::window::{self, Window};
 
 /// Buffers per swap chain. Three, so a present doesn't wait for DWM to give
 /// back the buffer it is still composing (#45). To be confirmed by slice 5's
@@ -43,18 +45,10 @@ pub const PRESENT_INTERVAL: u32 = 1;
 /// stop request even if a wake is lost.
 const IDLE_WAIT_MS: u32 = 1000;
 
-/// Where the tracer puts its widgets: left of the primary monitor's centre and
-/// up from its bottom edge, in device-independent pixels. #85 replaces this
-/// with the layout file.
-const DEFAULT_LEFT_OF_CENTRE: f32 = 40.0;
-const DEFAULT_UP_FROM_BOTTOM: f32 = 160.0;
-
-/// A widget's place on its surface, in the surface's pixels.
-struct Placed {
-    x: f32,
-    y: f32,
-    scale: f32,
-}
+/// How long the displays must stay unchanged before the surfaces are rebuilt.
+/// Windows sends several messages for one change, some while it is still
+/// half made.
+const SETTLE: Duration = Duration::from_millis(250);
 
 /// One swap chain, composed into one monitor's window, and the widgets on it.
 struct Surface {
@@ -63,7 +57,7 @@ struct Surface {
     /// The swap chain's frame-latency waitable object: signalled when it can
     /// take another frame. The surface owns the handle and closes it on drop.
     wait: HANDLE,
-    widgets: Vec<(usize, Placed)>,
+    widgets: Vec<WidgetPlan>,
     /// Something on it changed and has not been presented.
     pending: bool,
     /// Its waitable object was consumed by a wait, so it can take a frame now.
@@ -71,7 +65,7 @@ struct Surface {
     // Kept alive for as long as the surface shows.
     _visual: IDCompositionVisual,
     _host: IDCompositionTarget,
-    _window: OverlayWindow,
+    _window: Window,
 }
 
 impl Drop for Surface {
@@ -82,16 +76,101 @@ impl Drop for Surface {
     }
 }
 
-pub(crate) fn run<S: Source>(
+/// The devices every surface is made with.
+struct Devices {
+    gpu: Gpu,
+    factory: IDXGIFactory2,
+    dcomp: IDCompositionDevice,
+}
+
+/// The widgets, their places, and the surfaces they are drawn on.
+struct Scene<D> {
+    widgets: Vec<BoxedWidget<D>>,
+    places: Vec<Place>,
+    surfaces: Vec<Surface>,
+    /// Each widget's surface, by index; `None` while its monitor is missing.
+    surface_of: Vec<Option<usize>>,
+    /// The monitors the layout names that were missing at the last rebuild.
+    missing: Vec<MonitorName>,
+}
+
+impl<D> Scene<D> {
+    /// Places the widgets on the monitors connected now and builds a surface
+    /// for each monitor with a widget on it, replacing the old surfaces.
+    fn rebuild(&mut self, devices: &Devices, style: &Style) -> Result<()> {
+        // The old windows go first, so no monitor shows two at once.
+        self.surfaces.clear();
+        let monitors = window::monitors();
+        for m in &monitors {
+            eprintln!(
+                "reo-overlay: monitor {}{}: {}×{} at {},{}, {:.0} %",
+                m.path,
+                if m.primary { " (primary)" } else { "" },
+                m.rect.width,
+                m.rect.height,
+                m.rect.x,
+                m.rect.y,
+                m.scale * 100.0,
+            );
+        }
+        let sized: Vec<(Place, Size)> = self
+            .places
+            .iter()
+            .zip(&self.widgets)
+            .map(|(p, w)| (p.clone(), w.size(style)))
+            .collect();
+        let placement = place::place(&sized, &monitors);
+        // One line for each monitor that goes missing, not one per rebuild.
+        let mut missing: Vec<MonitorName> = Vec::new();
+        for &i in &placement.skipped {
+            let name = &self.places[i].monitor;
+            if !missing.contains(name) {
+                if !self.missing.contains(name) {
+                    eprintln!(
+                        "reo-overlay: monitor {name} isn't connected; its widgets are skipped \
+                         until it is"
+                    );
+                }
+                missing.push(name.clone());
+            }
+        }
+        self.missing = missing;
+        self.surface_of = vec![None; self.widgets.len()];
+        for plan in placement.surfaces {
+            let monitor = &monitors[plan.monitor];
+            let on: Vec<usize> = plan.widgets.iter().map(|w| w.widget).collect();
+            // A surface that can't be made leaves its widgets undrawn; the
+            // others still draw.
+            match new_surface(devices, monitor, plan) {
+                Ok(surface) => {
+                    for w in on {
+                        self.surface_of[w] = Some(self.surfaces.len());
+                    }
+                    self.surfaces.push(surface);
+                }
+                Err(e) => eprintln!("reo-overlay: no surface on monitor {}: {e}", monitor.path),
+            }
+        }
+        // SAFETY: commits the visual tree just built, on its own thread.
+        unsafe { devices.dcomp.Commit()? };
+        Ok(())
+    }
+}
+
+pub(crate) fn run<S, L>(
     mut source: S,
-    mut widgets: Vec<BoxedWidget<S::Data>>,
+    mut layout: L,
     style: Style,
     wake: &Wake,
     stop: &AtomicBool,
-) -> Result<()> {
+) -> Result<()>
+where
+    S: Source,
+    L: FnMut() -> Option<Vec<(BoxedWidget<S::Data>, Place)>>,
+{
     // SAFETY: sets this thread's DPI awareness before it makes any window.
     unsafe { SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
-    let mut gpu = Gpu::hardware()?;
+    let gpu = Gpu::hardware()?;
     // SAFETY: plain DXGI and DirectComposition device creation.
     let (factory, dcomp): (IDXGIFactory2, IDCompositionDevice) = unsafe {
         let dxgi: windows::Win32::Graphics::Dxgi::IDXGIDevice = gpu.d3d().cast()?;
@@ -100,64 +179,114 @@ pub(crate) fn run<S: Source>(
             DCompositionCreateDevice(&dxgi)?,
         )
     };
+    let mut devices = Devices {
+        gpu,
+        factory,
+        dcomp,
+    };
+    let _listener = Window::listener()?;
 
-    let monitor = window::primary();
-    let mut surface = new_surface(&gpu, &factory, &dcomp, &monitor, &widgets, &style)?;
-    // SAFETY: commits the visual tree just built, on its own thread.
-    unsafe { dcomp.Commit()? };
-
+    let mut scene = Scene {
+        widgets: Vec::new(),
+        places: Vec::new(),
+        surfaces: Vec::new(),
+        surface_of: Vec::new(),
+        missing: Vec::new(),
+    };
     let mut shows = false;
+    // The layout is loaded and placed at start, and again once changed
+    // displays have settled.
+    let mut load = true;
+    let mut changed_at: Option<Instant> = None;
+    // The wait's handles past the wake, and each one's surface; reused so a
+    // tick allocates nothing.
+    let mut handles: Vec<HANDLE> = Vec::new();
+    let mut waiting: Vec<usize> = Vec::new();
+
     while !stop.load(Ordering::Relaxed) {
         if !pump_messages() {
             break;
         }
+        if window::displays_changed() {
+            changed_at = Some(Instant::now());
+        }
+        if changed_at.is_some_and(|at| at.elapsed() >= SETTLE) {
+            changed_at = None;
+            load = true;
+        }
+        if load {
+            load = false;
+            if let Some(loaded) = layout() {
+                let (widgets, places) = loaded.into_iter().unzip();
+                scene.widgets = widgets;
+                scene.places = places;
+                // New widgets are brought up to the newest data at once.
+                let (data, _) = source.read();
+                shows = S::shows(data);
+                for w in &mut scene.widgets {
+                    w.update(data);
+                }
+            }
+            scene.rebuild(&devices, &style)?;
+        }
+
         let (data, is_new) = source.read();
         if is_new {
             let now_shows = S::shows(data);
             if now_shows != shows {
                 shows = now_shows;
-                surface.pending = true;
+                for s in &mut scene.surfaces {
+                    s.pending = true;
+                }
             }
-            for (i, _) in &surface.widgets {
-                // Widgets are brought up to date even while hidden, so they
-                // are current the moment the overlay shows again.
-                if widgets[*i].update(data) && shows {
-                    surface.pending = true;
+            for (w, on) in scene.widgets.iter_mut().zip(&scene.surface_of) {
+                // Widgets are brought up to date even while hidden or
+                // skipped, so they are current the moment they show again.
+                if w.update(data)
+                    && shows
+                    && let Some(s) = on
+                {
+                    scene.surfaces[*s].pending = true;
                 }
             }
         }
 
-        if surface.pending && !surface.ready {
-            // SAFETY: polls the surface's open waitable object without waiting.
-            surface.ready =
-                unsafe { WaitForSingleObjectEx(surface.wait, 0, false) } == WAIT_OBJECT_0;
-        }
-        if surface.pending && surface.ready {
-            draw(&mut gpu, &surface, &mut widgets, &style, shows)?;
-            surface.pending = false;
-            surface.ready = false;
+        for s in &mut scene.surfaces {
+            if s.pending && !s.ready {
+                // SAFETY: polls the surface's open waitable object without
+                // waiting.
+                s.ready = unsafe { WaitForSingleObjectEx(s.wait, 0, false) } == WAIT_OBJECT_0;
+            }
+            if s.pending && s.ready {
+                draw(&mut devices.gpu, s, &scene.widgets, &style, shows)?;
+                s.pending = false;
+                s.ready = false;
+            }
         }
 
-        // Sleep until woken, until the waiting surface can take a frame, or
-        // until a window message arrives.
-        let handles = [wake.handle(), surface.wait];
-        let count = if surface.pending && !surface.ready {
-            2
-        } else {
-            1
-        };
+        // Sleep until woken, until a waiting surface can take a frame, until a
+        // window message arrives, or until changed displays have settled. A
+        // surface that can't take a frame is skipped, never waited on alone.
+        handles.clear();
+        waiting.clear();
+        handles.push(wake.handle());
+        for (i, s) in scene.surfaces.iter().enumerate() {
+            if s.pending && !s.ready {
+                handles.push(s.wait);
+                waiting.push(i);
+            }
+        }
+        let timeout = changed_at.map_or(IDLE_WAIT_MS, |at| {
+            SETTLE.saturating_sub(at.elapsed()).as_millis() as u32
+        });
         // SAFETY: waits on handles that stay open across the call.
         let woke = unsafe {
-            MsgWaitForMultipleObjectsEx(
-                Some(&handles[..count]),
-                IDLE_WAIT_MS,
-                QS_ALLINPUT,
-                MWMO_INPUTAVAILABLE,
-            )
+            MsgWaitForMultipleObjectsEx(Some(&handles), timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE)
         };
-        if count == 2 && woke.0 == WAIT_OBJECT_0.0 + 1 {
-            // The wait consumed the swap chain's signal: it can take a frame.
-            surface.ready = true;
+        let k = woke.0.wrapping_sub(WAIT_OBJECT_0.0) as usize;
+        if (1..handles.len()).contains(&k) {
+            // The wait consumed that swap chain's signal: it can take a frame.
+            scene.surfaces[waiting[k - 1]].ready = true;
         }
     }
     Ok(())
@@ -184,16 +313,16 @@ fn pump_messages() -> bool {
 fn draw<D>(
     gpu: &mut Gpu,
     surface: &Surface,
-    widgets: &mut [BoxedWidget<D>],
+    widgets: &[BoxedWidget<D>],
     style: &Style,
     shows: bool,
 ) -> Result<()> {
     let mut canvas = gpu.begin(&surface.target, style);
     if shows {
-        for (i, at) in &surface.widgets {
-            let w = &widgets[*i];
+        for at in &surface.widgets {
+            let w = &widgets[at.widget];
             if w.visible() {
-                canvas.place(at.x, at.y, at.scale);
+                canvas.place(at.rect.x as f32, at.rect.y as f32, at.scale);
                 w.draw(&mut canvas)?;
             }
         }
@@ -203,37 +332,12 @@ fn draw<D>(
     unsafe { surface.swap.Present(PRESENT_INTERVAL, DXGI_PRESENT(0)).ok() }
 }
 
-/// A surface on `monitor` holding every widget, stacked at the tracer's
-/// default place.
-fn new_surface<D>(
-    gpu: &Gpu,
-    factory: &IDXGIFactory2,
-    dcomp: &IDCompositionDevice,
-    monitor: &Monitor,
-    widgets: &[BoxedWidget<D>],
-    style: &Style,
-) -> Result<Surface> {
-    let scale = monitor.scale;
-    let sizes: Vec<Size> = widgets.iter().map(|w| w.size(style)).collect();
-    let box_w = sizes.iter().map(|s| s.width).fold(0.0, f32::max) * scale;
-    let box_h = sizes.iter().map(|s| s.height).sum::<f32>() * scale;
-    let (width, height) = (box_w.ceil().max(1.0) as u32, box_h.ceil().max(1.0) as u32);
-
-    let mut placed = Vec::with_capacity(widgets.len());
-    let mut y = 0.0;
-    for (i, s) in sizes.iter().enumerate() {
-        placed.push((i, Placed { x: 0.0, y, scale }));
-        y += s.height * scale;
-    }
-
-    // Left of centre and up from the bottom, relative to the monitor.
-    let x = monitor.width() as f32 / 2.0 - DEFAULT_LEFT_OF_CENTRE * scale - box_w;
-    let y = monitor.height() as f32 - DEFAULT_UP_FROM_BOTTOM * scale - box_h;
-
-    let window = OverlayWindow::new(monitor)?;
+/// A surface on `monitor`, the size and place `plan` gives it.
+fn new_surface(devices: &Devices, monitor: &Monitor, plan: SurfacePlan) -> Result<Surface> {
+    let window = Window::overlay(monitor)?;
     let desc = DXGI_SWAP_CHAIN_DESC1 {
-        Width: width,
-        Height: height,
+        Width: plan.rect.width.max(1) as u32,
+        Height: plan.rect.height.max(1) as u32,
         Format: DXGI_FORMAT_B8G8R8A8_UNORM,
         SampleDesc: DXGI_SAMPLE_DESC {
             Count: 1,
@@ -247,6 +351,11 @@ fn new_surface<D>(
         Flags: DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT.0 as u32,
         ..Default::default()
     };
+    let Devices {
+        gpu,
+        factory,
+        dcomp,
+    } = devices;
     // SAFETY: DXGI and DirectComposition calls on this thread; `desc` lives
     // across the call that reads it.
     unsafe {
@@ -258,15 +367,17 @@ fn new_surface<D>(
         let target = gpu.target_for(&buffer)?;
         let visual = dcomp.CreateVisual()?;
         visual.SetContent(&swap)?;
-        visual.SetOffsetX2(x.round())?;
-        visual.SetOffsetY2(y.round())?;
+        // The window covers the monitor, so the surface sits at its place on
+        // the monitor.
+        visual.SetOffsetX2(plan.rect.x as f32)?;
+        visual.SetOffsetY2(plan.rect.y as f32)?;
         let host = dcomp.CreateTargetForHwnd(window.0, true)?;
         host.SetRoot(&visual)?;
         Ok(Surface {
             swap,
             target,
             wait,
-            widgets: placed,
+            widgets: plan.widgets,
             pending: true,
             ready: false,
             _visual: visual,

@@ -8,9 +8,12 @@ publish.workspace = true
 license.workspace = true
 repository.workspace = true
 
-[target.'cfg(windows)'.dependencies]
+[dependencies]
 reo-ui.workspace = true
+
+[target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = [
+    "Win32_Devices_Display",
     "Win32_Foundation",
     "Win32_Graphics_Direct2D",
     "Win32_Graphics_Direct3D11",

@@ -2,9 +2,15 @@
 //! the telemetry service, the overlay runtime and the widgets, wired
 //! together.
 //!
-//! This is the tracer (#83): it runs from a terminal and stops with Ctrl+C.
+//! Widgets are placed from the driver's layout file (`layout.toml` in
+//! `%APPDATA%\reo\`), copied from the shipped default on first run. It
+//! runs from a terminal and stops with Ctrl+C.
 //! The tray icon, a windowless start, the logs and the counters are #86.
 
+#[cfg_attr(not(windows), allow(dead_code))]
+mod layout;
+#[cfg(windows)]
+mod settings;
 #[cfg(windows)]
 mod tape;
 
@@ -21,7 +27,7 @@ fn main() {
 
 #[cfg(windows)]
 mod app {
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::sync::mpsc;
     use std::time::Duration;
 
@@ -29,6 +35,7 @@ mod app {
     use clap::Parser;
     use reo_iracing::IRacingSource;
     use reo_model::TelemetrySource;
+    use reo_overlay::place::Place;
     use reo_overlay::{BoxedWidget, Source, Wake};
     use reo_service::{ConnectionState, Reader, Service, Snapshot};
     use reo_ui::Style;
@@ -40,11 +47,9 @@ mod app {
         DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
     };
 
+    use crate::layout::{self, Kind, Layout};
+    use crate::settings;
     use crate::tape::TapeSource;
-
-    /// How many cars Relative shows on each side of the driver until the
-    /// layout file sets it (#85).
-    const RELATIVE_EACH_SIDE: usize = 3;
 
     #[derive(Parser)]
     #[command(
@@ -112,9 +117,17 @@ mod app {
         service.set_notifier(move || waker.wake());
         let service = service.spawn().context("starting the telemetry service")?;
 
-        let widgets: Vec<BoxedWidget<Snapshot>> = vec![Box::new(Relative::new(RELATIVE_EACH_SIDE))];
-        let overlay = reo_overlay::spawn(Snapshots(reader), widgets, Style::default(), wake)
-            .context("starting the render thread")?;
+        let layout = settings::folder().and_then(|f| settings::layout_file(&f));
+        if let Err(e) = &layout {
+            eprintln!("reo-app: {e:#}; using the default layout");
+        }
+        let overlay = reo_overlay::spawn(
+            Snapshots(reader),
+            load_layout(layout.ok()),
+            Style::default(),
+            wake,
+        )
+        .context("starting the render thread")?;
 
         let (stop_tx, stop_rx) = mpsc::channel();
         ctrlc::set_handler(move || {
@@ -136,5 +149,57 @@ mod app {
         }
         served.map_err(|_| anyhow!("the telemetry service panicked"))?;
         Ok(())
+    }
+
+    /// The widgets and places the overlay loads, from the layout file at
+    /// `path`, read each time the overlay asks: at start and on every display
+    /// change. A file that can't be read or parsed is logged; it leaves the
+    /// widgets as they were, or at start the shipped default.
+    fn load_layout(
+        path: Option<PathBuf>,
+    ) -> impl FnMut() -> Option<Vec<(BoxedWidget<Snapshot>, Place)>> + Send + 'static {
+        let mut started = false;
+        move || {
+            let read = path.as_deref().map(settings::read_layout);
+            let layout = match read {
+                Some(Ok(layout)) => Some(layout),
+                Some(Err(e)) => {
+                    eprintln!("reo-app: {e:#}");
+                    None
+                }
+                None => None,
+            };
+            let layout = match layout {
+                Some(layout) => layout,
+                None if started => return None,
+                None => default_layout(path.as_deref()),
+            };
+            started = true;
+            Some(widgets(layout))
+        }
+    }
+
+    fn default_layout(path: Option<&Path>) -> Layout {
+        if let Some(path) = path {
+            eprintln!(
+                "reo-app: using the default layout until {} is fixed",
+                path.display()
+            );
+        }
+        layout::parse(layout::DEFAULT).expect("the shipped default layout parses")
+    }
+
+    /// A widget for each entry in `layout`, with its place.
+    fn widgets(layout: Layout) -> Vec<(BoxedWidget<Snapshot>, Place)> {
+        layout
+            .widgets
+            .into_iter()
+            .map(|e| {
+                let widget: BoxedWidget<Snapshot> = match e.kind {
+                    Kind::Relative { each_side } => Box::new(Relative::new(each_side)),
+                };
+                (widget, e.place)
+            })
+            .collect()
     }
 }

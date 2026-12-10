@@ -17,11 +17,18 @@ Direct2D, one surface per monitor. The model calls the person racing the driver,
 the lap has no lap position (`None`), not iRacing's `-1` sentinel. reo records and replays its own
 tapes (`reo record`). The telemetry service publishes one snapshot per sim tick, with the derived
 state Relative needs, and `reo check` runs it over a whole tape. The overlay app, `reo-app`, draws
-the first widget, Relative, over iRacing on the primary monitor: a dark timing slab of the nearest
-cars ahead and behind, each with its class colour, licence, iRating and time, the driver's row in
-amber, cars lapping or lapped in their own colours and cars in the pits faded. For now it runs from
-a terminal and stops with Ctrl+C. The rest of the route's fourth slice adds a layout file that
-places widgets on any monitor, and a notification-area icon.
+the first widget, Relative, over iRacing: a dark timing slab of the nearest cars ahead and behind,
+each with its class colour, licence, iRating and time, the driver's row in amber, cars lapping or
+lapped in their own colours and cars in the pits faded. For now it runs from a terminal and stops
+with Ctrl+C. The rest of the route's fourth slice reloads the layout when it is saved, and adds a
+notification-area icon.
+
+`reo-app` places its widgets from a layout file, `%APPDATA%\reo\layout.toml`, which it writes from
+the shipped default on its first run. The file puts each widget on a monitor (`primary`, or a
+monitor's device path, which `reo-app` prints for each monitor it finds), at an anchor with an
+offset and a scale; its comments describe every setting. `reo-app` reads it at start and whenever a
+monitor is added or removed or changes resolution or scaling. A widget whose monitor isn't
+connected is left out until the monitor returns. The format will change when edit mode arrives.
 
 ## The `reo` CLI
 
