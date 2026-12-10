@@ -1,0 +1,32 @@
+# reo's layout: where each widget sits.
+#
+# reo copies this file to your settings folder (%APPDATA%\reo\layout.toml) the
+# first time it runs, and from then on reads that copy, at start and whenever a
+# monitor is added or removed or changes resolution or scaling. This format is
+# provisional: edit mode will settle it.
+#
+# Each [[widget]] has:
+#   kind       the widget: "relative"
+#   monitor    "primary", or a monitor's device path, which reo-app logs for
+#              every monitor it finds at start
+#   anchor     where on the monitor the widget is pinned: "top-left", "top",
+#              "top-right", "left", "centre", "right", "bottom-left", "bottom"
+#              or "bottom-right"
+#   offset     [x, y] from the anchor, in device-independent pixels (pixels at
+#              100 % Windows scaling): x moves right and y moves down, so
+#              negative values move left and up
+#   scale      the widget's size, 1.0 by default
+#   each_side  Relative only: how many cars it shows ahead and behind, 3 by
+#              default
+#
+# A widget whose monitor isn't connected is left out until it returns.
+
+version = 1
+
+[[widget]]
+kind = "relative"
+monitor = "primary"
+anchor = "bottom"
+offset = [-216, -160]
+scale = 1.0
+each_side = 3
