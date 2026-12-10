@@ -11,7 +11,8 @@ and in the scheduled review. These facts apply to this repository only.
   `crates/ui/src/d2d.rs`, and the click-through window, DXGI swap chain and DirectComposition in
   `crates/overlay/src/window.rs` and `render.rs`; `windows-numerics` gives Direct2D its matrix
   and vector types (`crates/ui/src/d2d.rs`); `encoding_rs` decodes iRacing's Windows-1252 strings;
-  `serde_yaml_ng` parses the session YAML (`crates/iracing/src/session.rs`); `thiserror` and
+  `serde_yaml_ng` parses the session YAML (`crates/iracing/src/session.rs`); `toml`, with `serde`'s
+  derive, parses the driver's layout file (`apps/reo-app/src/layout.rs`); `thiserror` and
   `anyhow` carry the errors; `clap` parses the `reo` CLI and `reo-app`'s flags. `zstd` compresses
   and decompresses the blocks of a `.reo-tape` (`crates/tape/src/writer.rs`, `reader.rs`),
   building libzstd from C through `zstd-sys`; `jiff` gives the local time in a tape's default name
@@ -63,12 +64,13 @@ and in the scheduled review. These facts apply to this repository only.
 - `Cargo.toml`'s `[workspace.dependencies]` (versions and the `windows` feature list) and
   `[workspace.lints]`; each crate adds its own `windows` features in its `Cargo.toml`
   (`crates/ui`, `crates/overlay`, `apps/reo-app`).
-- `crates/irsdk/src/windows.rs`, `crates/overlay/src/render.rs` and `window.rs`, and
-  `apps/reo-app/src/main.rs` (windows), `crates/ui/src/d2d.rs` (windows, windows-numerics),
+- `crates/irsdk/src/windows.rs`, `crates/overlay/src/render.rs`, `runtime.rs` and `window.rs`,
+  and `apps/reo-app/src/main.rs` (windows), `crates/ui/src/d2d.rs` (windows, windows-numerics),
   `crates/irsdk/src/layout.rs`, `crates/irsdk/src/client.rs` and `crates/irsdk/src/testing.rs`
   (encoding_rs), `crates/iracing/src/session.rs` (serde_yaml_ng), `apps/reo-cli/src/main.rs` (clap, anyhow),
   `crates/tape/src/writer.rs` and `reader.rs` (zstd), `crates/tape/src/name.rs` and
-  `apps/reo-cli/src/record.rs` (jiff, ctrlc), `crates/service/src/lib.rs` (triple_buffer).
+  `apps/reo-cli/src/record.rs` (jiff, ctrlc), `crates/service/src/lib.rs` (triple_buffer),
+  `apps/reo-app/src/layout.rs` (toml, serde).
 - The `with:` inputs in `ci.yml` and `release.yml`.
 
 ## Grounding facts
