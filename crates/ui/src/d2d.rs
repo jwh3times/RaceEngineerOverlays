@@ -28,7 +28,7 @@ use windows::Win32::Graphics::DirectWrite::{
     DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TEXT_RANGE,
     DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP,
     DWriteCreateFactory, IDWriteFactory, IDWriteFontCollection, IDWriteTextFormat,
-    IDWriteTypography,
+    IDWriteTextLayout, IDWriteTypography,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Dxgi::{IDXGIDevice, IDXGISurface};
@@ -80,6 +80,41 @@ struct Format {
     format: IDWriteTextFormat,
 }
 
+/// How many laid-out texts a [`Gpu`] keeps: room for every cell of several
+/// widgets on several surfaces, and the values they last showed.
+const TEXT_CACHE_CAPACITY: usize = 512;
+
+/// What a text is laid out for, besides the text itself.
+#[derive(Clone, Copy, PartialEq)]
+struct TextKey {
+    size_bits: u32,
+    align: Align,
+    width_bits: u32,
+    height_bits: u32,
+}
+
+impl TextKey {
+    fn new(text: Text, r: Rect) -> Self {
+        Self {
+            size_bits: text.size.to_bits(),
+            align: text.align,
+            width_bits: r.width.to_bits(),
+            height_bits: r.height.to_bits(),
+        }
+    }
+}
+
+/// A text laid out for one box: one per cell of a widget. DirectWrite
+/// allocates natively for every layout, so a redraw that shows the same text
+/// in the same boxes makes none.
+struct CachedText {
+    text: Vec<u16>,
+    key: TextKey,
+    layout: IDWriteTextLayout,
+    /// When it was last drawn, by [`Gpu::draws`].
+    drawn: u64,
+}
+
 /// The Direct3D, Direct2D and DirectWrite devices one thread draws with, and
 /// the resources its canvases reuse.
 pub struct Gpu {
@@ -96,6 +131,13 @@ pub struct Gpu {
     family: Vec<u16>,
     /// The text being drawn, as UTF-16.
     wide: Vec<u16>,
+    /// Laid-out texts, up to [`TEXT_CACHE_CAPACITY`]; when full, a new one
+    /// takes the place of the one drawn longest ago.
+    texts: Vec<CachedText>,
+    /// Text layouts made since the devices were.
+    layouts_made: u64,
+    /// Counts texts drawn.
+    draws: u64,
 }
 
 impl Gpu {
@@ -149,6 +191,9 @@ impl Gpu {
                 formats_for: None,
                 family: Vec::new(),
                 wide: Vec::with_capacity(64),
+                texts: Vec::with_capacity(TEXT_CACHE_CAPACITY),
+                layouts_made: 0,
+                draws: 0,
             })
         }
     }
@@ -170,6 +215,7 @@ impl Gpu {
     pub fn begin<'a>(&'a mut self, target: &ID2D1Bitmap1, style: &'a Style) -> Canvas<'a> {
         if self.formats_for.as_ref() != Some(&style.font) {
             self.formats.clear();
+            self.texts.clear();
             self.family.clear();
             self.family.extend(style.font.family.encode_utf16());
             self.family.push(0);
@@ -188,6 +234,54 @@ impl Gpu {
             style,
             ended: false,
         }
+    }
+
+    /// `self.wide` laid out for a box the size of `r`: the cached layout if
+    /// there is one, or a new one, cached.
+    fn layout(&mut self, text: Text, r: Rect, tabular: bool) -> Result<IDWriteTextLayout> {
+        self.draws += 1;
+        let draws = self.draws;
+        let key = TextKey::new(text, r);
+        if let Some(c) = self
+            .texts
+            .iter_mut()
+            .find(|c| c.key == key && c.text == self.wide)
+        {
+            c.drawn = draws;
+            return Ok(c.layout.clone());
+        }
+        let format = self.format(text)?;
+        self.layouts_made += 1;
+        // SAFETY: plain DirectWrite calls on this thread.
+        let layout = unsafe {
+            let layout = self
+                .dwrite
+                .CreateTextLayout(&self.wide, &format, r.width, r.height)?;
+            if tabular {
+                let all = DWRITE_TEXT_RANGE {
+                    startPosition: 0,
+                    length: self.wide.len() as u32,
+                };
+                layout.SetTypography(&self.tabular, all)?;
+            }
+            layout
+        };
+        if self.texts.len() < TEXT_CACHE_CAPACITY {
+            self.texts.push(CachedText {
+                text: self.wide.clone(),
+                key,
+                layout: layout.clone(),
+                drawn: draws,
+            });
+        } else if let Some(oldest) = self.texts.iter_mut().min_by_key(|c| c.drawn) {
+            // Its buffer is reused for the new text.
+            oldest.text.clear();
+            oldest.text.extend_from_slice(&self.wide);
+            oldest.key = key;
+            oldest.layout = layout.clone();
+            oldest.drawn = draws;
+        }
+        Ok(layout)
     }
 
     /// The text format for `text` in the current font, made on first use.
@@ -288,29 +382,35 @@ impl<'a> Canvas<'a> {
         }
     }
 
+    /// Draws the outline of `r`, `width` thick, centred on its edge.
+    pub fn stroke_rounded_rect(&mut self, r: Rect, radius: f32, width: f32, c: Rgba) {
+        let rr = D2D1_ROUNDED_RECT {
+            rect: rect(r),
+            radiusX: radius,
+            radiusY: radius,
+        };
+        // SAFETY: the device context and brush are mid-draw on their thread.
+        unsafe {
+            self.gpu.brush.SetColor(&color(c));
+            self.gpu
+                .ctx
+                .DrawRoundedRectangle(&rr, &self.gpu.brush, width, None);
+        }
+    }
+
     /// Draws `s` on one line in `r`, cut short with an ellipsis if it doesn't
     /// fit. Empty text draws nothing.
     pub fn text(&mut self, s: &str, r: Rect, text: Text, c: Rgba) -> Result<()> {
         if s.is_empty() {
             return Ok(());
         }
-        let format = self.gpu.format(text)?;
         let gpu = &mut *self.gpu;
         gpu.wide.clear();
         gpu.wide.extend(s.encode_utf16());
-        // SAFETY: plain DirectWrite and Direct2D calls on this thread; the
-        // device context is mid-draw.
+        let layout = gpu.layout(text, r, self.style.font.tabular_figures)?;
+        // SAFETY: plain Direct2D calls on this thread; the device context is
+        // mid-draw.
         unsafe {
-            let layout = gpu
-                .dwrite
-                .CreateTextLayout(&gpu.wide, &format, r.width, r.height)?;
-            if self.style.font.tabular_figures {
-                let all = DWRITE_TEXT_RANGE {
-                    startPosition: 0,
-                    length: gpu.wide.len() as u32,
-                };
-                layout.SetTypography(&gpu.tabular, all)?;
-            }
             gpu.brush.SetColor(&color(c));
             gpu.ctx.DrawTextLayout(
                 Vector2 { x: r.x, y: r.y },
@@ -403,6 +503,11 @@ impl Offscreen {
             self.readback.Unmap()?;
         }
         Ok(out)
+    }
+
+    /// Text layouts made since it was.
+    pub fn text_layouts_made(&self) -> u64 {
+        self.gpu.layouts_made
     }
 
     pub fn width(&self) -> u32 {

@@ -22,8 +22,8 @@ pass. The suites and their CI jobs are in `docs/agents/open-pr.md`.
   `cargo test --locked -p <package> --test "$(basename "<file>" .rs)"`; one test:
   `cargo test --locked -p <package> --test "$(basename "<file>" .rs)" -- --exact "<name>"`, the
   name being the function's. The drawing tests (`crates/ui/tests/offscreen.rs`,
-  `crates/widgets/tests/draw.rs`) draw on Direct2D's software device (WARP), so they need no
-  graphics adapter. Worktree: as above.
+  `crates/widgets/tests/draw.rs`, `crates/widgets/tests/draw_allocations.rs`) draw on Direct2D's
+  software device (WARP), so they need no graphics adapter. Worktree: as above.
 - repo root: `scripts/*.test.mjs`, node's runner. One file: `node --test <file>`; one test:
   `node --test --test-name-pattern="<name>" <file>`. Worktree: none (the scripts have no
   dependencies).

@@ -17,9 +17,11 @@ Direct2D, one surface per monitor. The model calls the person racing the driver,
 the lap has no lap position (`None`), not iRacing's `-1` sentinel. reo records and replays its own
 tapes (`reo record`). The telemetry service publishes one snapshot per sim tick, with the derived
 state Relative needs, and `reo check` runs it over a whole tape. The overlay app, `reo-app`, draws
-the first widget, a bare Relative, over iRacing on the primary monitor; for now it runs from a
-terminal and stops with Ctrl+C. The rest of the route's fourth slice adds Relative's full look, a
-layout file that places widgets on any monitor, and a notification-area icon.
+the first widget, Relative, over iRacing on the primary monitor: a dark timing slab of the nearest
+cars ahead and behind, each with its class colour, licence, iRating and time, the driver's row in
+amber, cars lapping or lapped in their own colours and cars in the pits faded. For now it runs from
+a terminal and stops with Ctrl+C. The rest of the route's fourth slice adds a layout file that
+places widgets on any monitor, and a notification-area icon.
 
 ## The `reo` CLI
 

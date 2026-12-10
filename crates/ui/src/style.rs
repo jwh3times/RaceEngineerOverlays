@@ -28,6 +28,20 @@ impl Rgba {
     pub const fn alpha(self, a: f32) -> Self {
         Self { a, ..self }
     }
+
+    /// Whether dark text reads better on it than light: its luma, from the
+    /// channels as stored, is above 0.7.
+    pub fn is_light(self) -> bool {
+        0.2126 * self.r + 0.7152 * self.g + 0.0722 * self.b > 0.7
+    }
+
+    /// The same colour with its alpha multiplied by `opacity`.
+    pub const fn fade(self, opacity: f32) -> Self {
+        Self {
+            a: self.a * opacity,
+            ..self
+        }
+    }
 }
 
 /// The typeface every widget's text uses.
@@ -41,8 +55,10 @@ pub struct Font {
     pub stretch: u8,
     /// The main text size, in device-independent pixels.
     pub size: f32,
-    /// The size of small text: headers and secondary columns.
+    /// The size of small text: headers, chips and tags.
     pub small_size: f32,
+    /// The size of secondary figures, such as a rating.
+    pub secondary_size: f32,
     /// Whether digits are drawn tabular (all the same width), so columns of
     /// numbers line up and don't shift as they change.
     pub tabular_figures: bool,
@@ -56,17 +72,76 @@ pub struct Metrics {
     pub row_height: f32,
     /// Space between the slab's edge and its first and last columns.
     pub pad_x: f32,
+    /// Space between two columns.
+    pub column_spacing: f32,
     pub corner_radius: f32,
+    /// The class bar on a row's left edge.
+    pub class_bar: f32,
+    /// The bar that takes the class bar's place on the driver's own row. Rows'
+    /// first column starts after it.
+    pub driver_bar: f32,
+    /// How far a text's shadow sits below and right of the text.
+    pub shadow_offset: f32,
+    /// The height of a chip or tag in a row, such as the licence or `PIT`.
+    pub chip_height: f32,
+    pub chip_radius: f32,
+    /// Column widths. The name takes whatever is left.
+    pub class_position_width: f32,
+    pub number_width: f32,
+    pub license_width: f32,
+    pub rating_width: f32,
+    pub time_width: f32,
+    /// The `PIT` tag at the end of a car's name.
+    pub pit_tag_width: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Colors {
     pub background: Rgba,
+    /// The line under a header.
+    pub header_rule: Rgba,
+    /// Laid over every other row.
+    pub row_alternate: Rgba,
     pub text: Rgba,
     /// Secondary text, such as a class position.
     pub muted: Rgba,
+    /// Text on a dark coloured chip.
+    pub chip_text: Rgba,
+    /// Text on a light coloured chip, such as a yellow licence.
+    pub chip_text_on_light: Rgba,
+    /// Every text's shadow.
+    pub shadow: Rgba,
     /// The band behind the driver's own row.
     pub driver_band: Rgba,
+    /// The bar on the driver's own row, in place of the class bar.
+    pub driver_bar: Rgba,
+    /// A car lapping the driver.
+    pub lapping: Rgba,
+    /// A car the driver is lapping.
+    pub lapped: Rgba,
+    /// How opaque a car's row is drawn while it is in the pits, `0.0..=1.0`.
+    pub pit_opacity: f32,
+}
+
+/// One of Relative's columns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RelativeColumn {
+    ClassPosition,
+    /// The car number, in the class colour.
+    Number,
+    /// The driver's name, which takes whatever width the others leave.
+    Name,
+    /// The licence chip.
+    License,
+    Rating,
+    Time,
+}
+
+/// What a theme sets for Relative alone.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RelativeStyle {
+    /// The columns, left to right.
+    pub columns: Vec<RelativeColumn>,
 }
 
 /// A theme's values, as every widget reads them.
@@ -75,6 +150,7 @@ pub struct Style {
     pub font: Font,
     pub metrics: Metrics,
     pub colors: Colors,
+    pub relative: RelativeStyle,
 }
 
 impl Default for Style {
@@ -87,7 +163,8 @@ impl Default for Style {
                 weight: 600,
                 stretch: 4,
                 size: 15.0,
-                small_size: 12.0,
+                small_size: 11.0,
+                secondary_size: 13.0,
                 tabular_figures: true,
             },
             metrics: Metrics {
@@ -95,13 +172,44 @@ impl Default for Style {
                 header_height: 20.0,
                 row_height: 25.0,
                 pad_x: 8.0,
+                column_spacing: 8.0,
                 corner_radius: 4.0,
+                class_bar: 3.0,
+                driver_bar: 4.0,
+                shadow_offset: 1.0,
+                chip_height: 15.0,
+                chip_radius: 2.0,
+                class_position_width: 20.0,
+                number_width: 30.0,
+                license_width: 44.0,
+                rating_width: 34.0,
+                time_width: 38.0,
+                pit_tag_width: 26.0,
             },
             colors: Colors {
                 background: Rgba::hex(0x0C0E12).alpha(0.82),
+                header_rule: Rgba::hex(0xFFFFFF).alpha(0.08),
+                row_alternate: Rgba::hex(0xFFFFFF).alpha(0.03),
                 text: Rgba::hex(0xE8EAED),
                 muted: Rgba::hex(0x8A9099),
+                chip_text: Rgba::hex(0xFFFFFF),
+                chip_text_on_light: Rgba::hex(0x0C0E12),
+                shadow: Rgba::hex(0x000000).alpha(0.7),
                 driver_band: Rgba::hex(0xFFB020).alpha(0.22),
+                driver_bar: Rgba::hex(0xFFB020),
+                lapping: Rgba::hex(0xFF7A66),
+                lapped: Rgba::hex(0x6CB8FF),
+                pit_opacity: 0.42,
+            },
+            relative: RelativeStyle {
+                columns: vec![
+                    RelativeColumn::ClassPosition,
+                    RelativeColumn::Number,
+                    RelativeColumn::Name,
+                    RelativeColumn::License,
+                    RelativeColumn::Rating,
+                    RelativeColumn::Time,
+                ],
             },
         }
     }

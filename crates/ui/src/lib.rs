@@ -9,7 +9,7 @@ mod geom;
 mod style;
 
 pub use geom::{Rect, Size};
-pub use style::{Colors, Font, Metrics, Rgba, Style};
+pub use style::{Colors, Font, Metrics, RelativeColumn, RelativeStyle, Rgba, Style};
 
 #[cfg(windows)]
 mod d2d;
