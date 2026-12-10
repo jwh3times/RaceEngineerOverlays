@@ -85,6 +85,10 @@ pub fn parse(yaml: &str, revision: i32) -> Result<SessionInfo, ParseError> {
 const UNLIMITED_TIME_S: f64 = 604_800.0;
 
 fn driver(d: Option<&Value>) -> Option<DriverEntry> {
+    let (license_class, safety_rating) = text(d, "LicString")
+        .as_deref()
+        .and_then(parse_license)
+        .unzip();
     Some(DriverEntry {
         car_idx: u16::try_from(int(d, "CarIdx")?).ok()?,
         name: text(d, "UserName").unwrap_or_default(),
@@ -98,16 +102,31 @@ fn driver(d: Option<&Value>) -> Option<DriverEntry> {
                 .unwrap_or(0),
             // Filled in per class by `name_classes` when iRacing leaves it empty.
             name: text(d, "CarClassShortName"),
-            color: int(d, "CarClassColor").and_then(|v| u32::try_from(v).ok()),
+            color: color(d, "CarClassColor"),
             est_lap_time: float(d, "CarClassEstLapTime")
                 .filter(|&t| t > 0.0)
                 .map(|t| t as f32),
         },
         rating: int(d, "IRating").and_then(|v| i32::try_from(v).ok()),
-        license: text(d, "LicString"),
+        license_class,
+        safety_rating,
+        license_color: color(d, "LicColor"),
+        is_ai: int(d, "CarIsAI").is_some_and(|v| v != 0),
         is_spectator: int(d, "IsSpectator").is_some_and(|v| v != 0),
         is_pace_car: int(d, "CarIsPaceCar").is_some_and(|v| v != 0),
     })
+}
+
+/// Splits iRacing's `LicString`, such as `A 4.99` or `R 0.00`, into the class
+/// and the safety rating. Anything else is `None`, never a guess.
+fn parse_license(s: &str) -> Option<(String, f32)> {
+    let mut parts = s.split_whitespace();
+    let (class, rating) = (parts.next()?, parts.next()?);
+    if parts.next().is_some() || !class.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    let rating: f32 = rating.parse().ok()?;
+    (rating.is_finite() && rating >= 0.0).then(|| (class.to_owned(), rating))
 }
 
 /// iRacing leaves `CarClassShortName` empty in AI and hosted sessions, single-
@@ -187,6 +206,13 @@ fn float(v: Option<&Value>, key: &str) -> Option<f64> {
         Value::String(s) => leading_number(s),
         _ => None,
     }
+}
+
+/// A 0xRRGGBB colour; anything past 0xFFFFFF, or negative, is `None`.
+fn color(v: Option<&Value>, key: &str) -> Option<u32> {
+    int(v, key)
+        .and_then(|c| u32::try_from(c).ok())
+        .filter(|&c| c <= 0xFF_FFFF)
 }
 
 /// Integers, including hex such as `0xffda59` and numbers followed by units.
