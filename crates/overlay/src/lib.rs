@@ -14,8 +14,10 @@
 //! removed, or a resolution or scaling change), the render thread loads the
 //! layout again, places it again and rebuilds its surfaces.
 //!
-//! [`place`] builds on every platform; the runtime is Windows only.
+//! [`place`] and [`frames`] build on every platform; the runtime is Windows
+//! only.
 
+pub mod frames;
 pub mod place;
 
 #[cfg(windows)]
