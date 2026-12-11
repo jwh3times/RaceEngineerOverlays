@@ -79,6 +79,11 @@ _Avoid_: proximity list
 An outline of the track with every car's position on it, coloured by class.
 _Avoid_: minimap
 
+**Flat map**:
+The lap drawn as a straight strip, with every car placed by its lap distance and coloured by
+class. It needs no track outline.
+_Avoid_: track ribbon, linear map
+
 **Radar**:
 A top-down view of the cars within a few car lengths of the driver.
 _Avoid_: proximity radar
