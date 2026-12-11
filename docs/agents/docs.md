@@ -39,7 +39,8 @@
 - `AGENTS.md`: guidance for every coding agent: what this is, commands, layout, the rules for every
   change, the development flow and the agent skills. Update when a command, a crate or a rule
   changes, a shipped data file under `data/` is added or removed (Layout), the toolchain pins do
-  (`rust-toolchain.toml`, `.nvmrc`), or `.claude/settings.json` does. The `shared:` blocks are written by `scripts/sync-agents.mjs`; never edit them here.
+  (`rust-toolchain.toml`, `.nvmrc`), or `.claude/settings.json` does. The `shared:` blocks are
+  written by `scripts/sync-agents.mjs`; never edit them here.
 - `CLAUDE.md`: imports `AGENTS.md` for Claude Code. `owner-only`.
 - `assets/brand/README.md`: the reo icon's files, its two designs, its colours and how to
   regenerate and link them. Update when an icon file is added, removed or renamed, or a colour or

@@ -273,9 +273,9 @@ map (2026-11-27 to 2026-12-07), which holds the decision behind each step.
 
    `reo check` runs the service over a whole tape.
 4. **The overlay runtime and Relative (`reo-ui`, `reo-overlay`, `reo-widgets`, `apps/reo-app`).**
-   - **`reo-ui`:** the `Widget` trait, layout, text and the style table.
-   - **`reo-overlay`:** one surface per monitor, the render thread, pacing, and below-normal
-     priority.
+   - **`reo-ui`:** the `Widget` trait, text and the style table.
+   - **`reo-overlay`:** one surface per monitor, placement, the render thread and pacing.
+   - **`reo-app`:** the layout file, and the whole process below normal priority.
    - **The first widget:** Relative, with the model fields it reads, placed from a layout data file
      in `data/`.
    - **Counters:** `reo-app` writes a summary line to its log about once a minute: frames presented
