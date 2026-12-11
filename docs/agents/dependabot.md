@@ -69,10 +69,13 @@ and in the scheduled review. These facts apply to this repository only.
 - `crates/irsdk/src/windows.rs`, `crates/overlay/src/render.rs`, `runtime.rs` and `window.rs`,
   and `apps/reo-app/src/` (windows), `crates/ui/src/d2d.rs` (windows, windows-numerics),
   `crates/irsdk/src/layout.rs`, `crates/irsdk/src/client.rs` and `crates/irsdk/src/testing.rs`
-  (encoding_rs), `crates/iracing/src/session.rs` (serde_yaml_ng), `apps/reo-cli/src/main.rs` (clap, anyhow),
-  `crates/tape/src/writer.rs` and `reader.rs` (zstd), `crates/tape/src/name.rs` and
-  `apps/reo-cli/src/record.rs` (jiff, ctrlc), `crates/service/src/lib.rs` (triple_buffer),
-  `apps/reo-app/src/layout.rs` (toml, serde).
+  (encoding_rs), `crates/iracing/src/session.rs` (serde_yaml_ng), `apps/reo-cli/src/main.rs` and
+  `apps/reo-app/src/main.rs` (clap, anyhow), `crates/tape/src/writer.rs` and `reader.rs` (zstd),
+  `crates/tape/src/name.rs` and `apps/reo-cli/src/record.rs` (jiff, ctrlc),
+  `crates/service/src/lib.rs` (triple_buffer), `apps/reo-app/src/layout.rs` and `theme.rs` (serde),
+  `apps/reo-app/src/versioned.rs` (toml, serde), and the error types in `crates/irsdk/src/lib.rs`,
+  `crates/tape/src/lib.rs` and `apps/reo-app/src/layout.rs`, `theme.rs` and `versioned.rs`
+  (thiserror).
 - The `with:` inputs in `ci.yml` and `release.yml`.
 
 ## Grounding facts

@@ -3,16 +3,17 @@
 //! each display.
 //!
 //! The runtime knows nothing of sims or of what widgets show. The app gives
-//! it a [`Source`] of the newest data and the widgets that draw from it; the
-//! render thread reads the source when it is woken ([`Wake`]), brings every
-//! widget up to date, and redraws a surface only when something on it changed
-//! and its swap chain can take a frame.
+//! [`spawn`] a [`Source`] of the newest data and a loader of the
+//! [`Settings`]: the widgets that draw from the source, with their places,
+//! and the theme they draw in. The render thread reads the source when it is woken
+//! ([`Wake`]), brings every widget up to date, and redraws a surface only
+//! when something on it changed and its swap chain can take a frame.
 //!
-//! Where each widget goes comes from the app's layout, placed on the monitors
-//! connected now by [`place::place`], a pure function. A monitor with no
-//! widget gets no surface. When the displays change (a monitor added or
-//! removed, or a resolution or scaling change), the render thread loads the
-//! layout again, places it again and rebuilds its surfaces.
+//! The render thread calls the loader at start, on [`Running::reload`], and
+//! when the displays change (a monitor added or removed, or a resolution or
+//! scaling change). Each time it places the widgets on the monitors connected
+//! then with [`place::place`], a pure function, and rebuilds its surfaces. A
+//! monitor with no widget gets no surface.
 //!
 //! [`place`] and [`frames`] build on every platform; the runtime is Windows
 //! only.

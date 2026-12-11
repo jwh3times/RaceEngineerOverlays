@@ -40,6 +40,8 @@ use crate::{Rect, Rgba, Size, Style};
 pub type Result<T> = windows::core::Result<T>;
 
 /// The font family text is drawn in when the style's isn't installed.
+/// DirectWrite would pick a fallback on its own; naming one here makes the
+/// result deterministic, and lets the switch be logged.
 const FALLBACK_FAMILY: &str = "Segoe UI";
 
 /// A widget: it builds what it will draw from the data it is given, and draws
