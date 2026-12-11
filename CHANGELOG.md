@@ -15,6 +15,12 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.46] - 2026-12-11
+
+### Changed
+
+- `GLOSSARY.md` defines Flat map, a planned widget that draws the lap as a straight strip with every car placed by its lap distance and coloured by class, and `docs/ARCHITECTURE.md` puts it beside Track map in route slice 15 (#79)
+
 ## [0.1.45] - 2026-12-10
 
 ### Changed

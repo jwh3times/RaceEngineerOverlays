@@ -342,7 +342,10 @@ widget order:
     sides paired heuristically. It shows distances only when the camera is on another car.
 15. **Track map** (a fast widget). **Open:** how an outline is recorded from the driver's own laps
     (heading and velocity, or latitude and longitude from `.ibt` files), stored and keyed, and
-    whether recorded outlines may be shared under the sims' terms.
+    whether recorded outlines may be shared under the sims' terms. **Flat map** ships beside it,
+    as its own widget
+    ([the flat map decision](https://github.com/jwh3times/RaceEngineerOverlays/issues/79)): it
+    places cars by lap distance and needs no outline. **Open:** whether it is a fast widget.
 16. **Weather.** It shows current conditions and a short-range trend the service derives. No sim
     gives a forecast, so it shows none.
 17. **Race incidents.** It shows the driver's own incidents, with their type and points, and
