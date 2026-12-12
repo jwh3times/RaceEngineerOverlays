@@ -30,9 +30,10 @@
   (`Cargo.toml` members, and the table's "Lands in" column), a measurement is retaken, the budget
   changes, a slice of the route lands or moves, or a shipped data file under `data/` is added,
   removed or changes what it holds.
-- `docs/adr/*.md`: architecture decision records, one decision each with the reason it was made.
-  Add one when a decision is hard to reverse and would surprise a reader; supersede rather than
-  rewrite.
+- `docs/adr/*.md`: architecture decision records, one decision each with the reason it was made,
+  in the format of `.agents/skills/domain-modeling/ADR-FORMAT.md`, with sentence-case headings
+  (`## Considered options`). Add, replace or delete one as its "When to offer an ADR" and "When a
+  decision changes" sections say: an ADR the code has moved on from is deleted, not superseded.
 - `docs/research/*.md`: dated research findings, one question each, cited to primary sources,
   which the wayfinder tickets that asked them link to. Correct a finding shown wrong, noting the
   date; a new investigation adds a file rather than rewriting one.
