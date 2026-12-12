@@ -31,8 +31,10 @@
   changes, a slice of the route lands or moves, or a shipped data file under `data/` is added,
   removed or changes what it holds.
 - `docs/adr/*.md`: architecture decision records, one decision each with the reason it was made.
-  Add one when a decision is hard to reverse and would surprise a reader; supersede rather than
-  rewrite.
+  Add one when a decision is hard to reverse and would surprise a reader. When the code moves on
+  from one, write a new ADR whose Considered options record the old approach and why it was
+  dropped, and delete the old ADR; git keeps it. Delete one that fails the bar in
+  `.agents/skills/domain-modeling/ADR-FORMAT.md` too.
 - `docs/research/*.md`: dated research findings, one question each, cited to primary sources,
   which the wayfinder tickets that asked them link to. Correct a finding shown wrong, noting the
   date; a new investigation adds a file rather than rewriting one.
