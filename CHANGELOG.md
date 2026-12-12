@@ -15,6 +15,12 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.50] - 2026-12-11
+
+### Changed
+
+- The Doc map entry for `docs/adr/*.md` in `docs/agents/docs.md` follows the shared `domain-modeling` skill's `ADR-FORMAT.md` instead of restating it: an ADR the code has moved on from is deleted, its approach recorded in the new ADR's considered options, rather than superseded (#108)
+
 ## [0.1.49] - 2026-12-11
 
 ### Changed
