@@ -72,7 +72,7 @@ and in the scheduled review. These facts apply to this repository only.
   (encoding_rs), `crates/iracing/src/session.rs` (serde_yaml_ng), `apps/reo-cli/src/main.rs` and
   `apps/reo-app/src/main.rs` (clap), `apps/reo-cli/src/` and `apps/reo-app/src/` (anyhow),
   `crates/tape/src/writer.rs` and `reader.rs` (zstd),
-  `crates/tape/src/name.rs` and `apps/reo-cli/src/record.rs` (jiff, ctrlc),
+  `crates/tape/src/name.rs` (jiff), `apps/reo-cli/src/record.rs` (jiff, ctrlc),
   `crates/service/src/lib.rs` (triple_buffer), `apps/reo-app/src/layout.rs` and `theme.rs` (serde),
   `apps/reo-app/src/versioned.rs` (toml, serde), and the error types in `crates/irsdk/src/lib.rs`,
   `crates/tape/src/lib.rs` and `apps/reo-app/src/layout.rs`, `theme.rs` and `versioned.rs`
