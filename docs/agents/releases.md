@@ -11,6 +11,12 @@ and tags the merge commit (`changelog.d/README.md`;
 `v0.0.0` marks the initial commit, which predates the scheme and has no section. The `Version
 tags` ruleset blocks updating or deleting any `refs/tags/v*` tag, with no bypass actor.
 
+The release App's private key, `RELEASE_APP_PRIVATE_KEY`, is an environment secret of the
+`release` environment, and the workflow's `tag` job declares `environment: release`. The
+environment's deployment-branch policy admits only `main`, so a workflow on another branch cannot
+read the key, as it could a repository secret. The environment, its policy and the secret are set
+in repository settings, not in code.
+
 ## Version file
 
 `VERSION` — the bare `<major>.<minor>.<build>` release line. `Cargo.toml`'s
