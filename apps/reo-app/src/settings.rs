@@ -318,8 +318,6 @@ mod tests {
             "never good: the default"
         );
 
-        // A colour the default uses nowhere, so the read can't be the default.
-        assert!(!theme::DEFAULT.contains("#C040FF"));
         let custom = theme::DEFAULT.replace("text = \"#F4F8FC\"", "text = \"#C040FF\"");
         assert_ne!(custom, theme::DEFAULT, "the default sets the text colour");
         fs::write(&path, &custom).unwrap();

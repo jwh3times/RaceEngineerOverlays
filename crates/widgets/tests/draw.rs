@@ -1,6 +1,7 @@
 //! Relative drawn offscreen on Direct2D's software device (WARP), read back
 //! pixel by pixel. No golden images: the checks are what the default theme
-//! promises (the slab's colour, where it ends, text on it).
+//! promises: the slab's colour and where it ends, text on it, the driver's
+//! band and bar, and a car in the pits faded.
 
 #![cfg(windows)]
 
@@ -28,6 +29,9 @@ fn over(dst: [u8; 4], rgb: u32, alpha: f32) -> [u8; 4] {
 /// Identity 1.0's colours, as the default theme uses them.
 const CARBON: u32 = 0x090F15;
 const PULSE: u32 = 0xD1FF38;
+
+/// The class colour the tests give every car.
+const CLASS: u32 = 0x3FA7FF;
 
 #[test]
 fn draws_its_rows_on_the_default_slab() {
@@ -86,7 +90,7 @@ fn marks_each_row_with_its_class_bar_the_drivers_bar_and_fades_a_car_in_the_pits
     let cars = [car(0, 3, 0.50), car(1, 3, 0.52), in_stall];
     let info = common::edit(common::entries(&cars), |s| {
         for d in &mut s.drivers {
-            d.class.color = Some(0x3FA7FF);
+            d.class.color = Some(CLASS);
         }
     });
     let events = vec![reo_service::testing::Event::Revision(
@@ -105,7 +109,7 @@ fn marks_each_row_with_its_class_bar_the_drivers_bar_and_fades_a_car_in_the_pits
 
     // Rows: car 1 at y 20..45, the driver at 45..70, car 2 (in its stall) at 70..95.
     assert!(
-        near(at(1, 32), [63, 167, 255, 255], 2),
+        near(at(1, 32), over([0; 4], CLASS, 1.0), 2),
         "car 1's class bar, got {:?}",
         at(1, 32)
     );
@@ -129,7 +133,7 @@ fn marks_each_row_with_its_class_bar_the_drivers_bar_and_fades_a_car_in_the_pits
     // Faded to 68 % over the slab, which the right edge shows alone.
     let faded = at(1, 82);
     assert!(
-        near(faded, over(at(348, 82), 0x3FA7FF, 0.68), 2),
+        near(faded, over(at(348, 82), CLASS, 0.68), 2),
         "a car in the pits has its class bar faded to 68 %, got {faded:?} over {:?}",
         at(348, 82)
     );

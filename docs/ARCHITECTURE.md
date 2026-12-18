@@ -286,7 +286,7 @@ map (2026-11-27 to 2026-12-07), which holds the decision behind each step.
      sim's class colour, and the driver's row marked in lime. Its colours and opacities come from
      Race Engineer Overlays identity 1.0 (`assets/brand/`): a carbon slab, ice text and alloy
      secondary figures, a car lapping the driver in coral and one the driver is lapping in blue,
-     and a car in the pits faded to 0.68.
+     and a car in the pits faded.
    - **Displays,** as decided in
      [the slice's spec](https://github.com/jwh3times/RaceEngineerOverlays/issues/64):
      - The layout places each widget on a named monitor, at one of nine anchors with an offset and
