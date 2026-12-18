@@ -50,7 +50,7 @@ left out until the monitor returns.
 It draws them in a theme file, `%APPDATA%\reo\theme.toml`, also written from the shipped default on
 its first run: the font, the sizes and spacing, the colours, and Relative's columns. Every setting
 in it must be present, and its comments describe each one. A colour is `"#RRGGBB"`, or
-`{ rgb = "#RRGGBB", alpha = 0.82 }` to see through it. If the font isn't installed, the widgets
+`{ rgb = "#RRGGBB", alpha = 0.94 }` to see through it. If the font isn't installed, the widgets
 are drawn in Segoe UI.
 
 `reo-app` reads both files at start, whenever a monitor is added or removed or changes resolution
