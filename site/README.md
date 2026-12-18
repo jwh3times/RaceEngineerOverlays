@@ -46,7 +46,7 @@ CI's `agents` job runs both. `check-site.mjs` fails when:
   `src` attributes and `url()` in HTML, `url()` and `@import` in CSS, and module imports in
   JavaScript, which must start with `./`, `../` or `/`. It doesn't read `srcset`;
 - a malformed `%` escape in a reference, or a `wrangler.jsonc` it can't read;
-- a font in `public/` has no `OFL.txt` beside it;
+- a font in `public/` has no `OFL.txt` beside it holding the SIL Open Font License;
 - the config's assets directory is missing, outside `site/`, or contains the config.
 
 ## Seeing it locally

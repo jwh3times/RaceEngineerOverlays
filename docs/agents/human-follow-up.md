@@ -6,6 +6,11 @@ Required human actions left by completed agent work follow the procedure in the 
 the follow-up; docs-updater, open-pr and end-session verify it. Follow-ups are issues in
 `jwh3times/RaceEngineerOverlays` with the `ready-for-human` label, on the board.
 
+## Follow-up wiki
+
+none — the repository has no wiki. Each follow-up's steps go in its issue body, under `## Steps`,
+followed by `## Done when`.
+
 ## Follow-up board
 
 same as Board — `Status` `Todo`, with `Gate` `Owner action` (or `Owner decision` for a decision).
