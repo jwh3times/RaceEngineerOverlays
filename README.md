@@ -1,3 +1,5 @@
+![A graphite race car with a lime stripe turns right at sunset. The headline reads “Know the gap.” Race Engineer Overlays provides live relative timing for iRacing.](assets/brand/campaign/readme.png)
+
 # Race Engineer Overlays
 
 Fast, native sim-racing overlays: a Rust telemetry core, and widgets drawn with Direct2D into one
