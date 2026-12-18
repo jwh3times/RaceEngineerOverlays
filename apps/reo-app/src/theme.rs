@@ -239,7 +239,7 @@ fn color(setting: &'static str, c: ColorFile) -> Result<Rgba, Error> {
     let hex = rgb
         .strip_prefix('#')
         .filter(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()))
-        .ok_or_else(|| invalid(setting, format!("{rgb:?} is not a colour like \"#FFB020\"")))?;
+        .ok_or_else(|| invalid(setting, format!("{rgb:?} is not a colour like \"#D1FF38\"")))?;
     let value = u32::from_str_radix(hex, 16).expect("six hex digits");
     Ok(Rgba::hex(value).alpha(alpha))
 }

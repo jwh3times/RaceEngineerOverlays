@@ -156,8 +156,9 @@ pub struct Style {
 }
 
 impl Default for Style {
-    /// The timing slab (#64's prototype, variant A), with the amber aligned to
-    /// the brand accent.
+    /// The timing slab (#64's prototype, variant A) in Race Engineer Overlays
+    /// identity 1.0's colours: a carbon slab with ice text and alloy secondary
+    /// figures, and the driver's row marked in lime (the identity's pulse).
     fn default() -> Self {
         Self {
             font: Font {
@@ -189,19 +190,19 @@ impl Default for Style {
                 pit_tag_width: 26.0,
             },
             colors: Colors {
-                background: Rgba::hex(0x0C0E12).alpha(0.82),
+                background: Rgba::hex(0x090F15).alpha(0.94),
                 header_rule: Rgba::hex(0xFFFFFF).alpha(0.08),
                 row_alternate: Rgba::hex(0xFFFFFF).alpha(0.03),
-                text: Rgba::hex(0xE8EAED),
-                muted: Rgba::hex(0x8A9099),
+                text: Rgba::hex(0xF4F8FC),
+                muted: Rgba::hex(0xB8C6D2),
                 chip_text: Rgba::hex(0xFFFFFF),
-                chip_text_on_light: Rgba::hex(0x0C0E12),
+                chip_text_on_light: Rgba::hex(0x090F15),
                 shadow: Rgba::hex(0x000000).alpha(0.7),
-                driver_band: Rgba::hex(0xFFB020).alpha(0.22),
-                driver_bar: Rgba::hex(0xFFB020),
-                lapping: Rgba::hex(0xFF7A66),
-                lapped: Rgba::hex(0x6CB8FF),
-                pit_opacity: 0.42,
+                driver_band: Rgba::hex(0xD1FF38).alpha(0.14),
+                driver_bar: Rgba::hex(0xD1FF38),
+                lapping: Rgba::hex(0xFF897A),
+                lapped: Rgba::hex(0x78C8FF),
+                pit_opacity: 0.68,
             },
             relative: RelativeStyle {
                 columns: vec![

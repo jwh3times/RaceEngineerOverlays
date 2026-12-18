@@ -51,7 +51,7 @@ The PNG sizes are 16, 20, 24, 28, 32 and 512 for `favicon-`, and 36, 40, 48, 64,
 
 `system/tokens.json` holds the palette and the identity's full native theme, and
 `system/reo.css` the same colours for web pages. The theme reo ships, `data/theme.toml`, draws
-Relative in its earlier amber colours, not these.
+Relative in these colours, and the style table's built-in default matches it.
 
 ## The rest of the kit
 

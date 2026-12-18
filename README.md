@@ -20,9 +20,10 @@ the lap has no lap position (`None`), not iRacing's `-1` sentinel. reo records a
 tapes (`reo record`). The telemetry service publishes one snapshot per sim tick, with the derived
 state Relative needs, and `reo check` runs it over a whole tape. The overlay app, `reo-app`, draws
 the first widget, Relative, over iRacing: a dark timing slab of the nearest cars ahead and behind,
-each with its class colour, licence, iRating and time, the driver's row in amber, cars lapping or
-lapped in their own colours and cars in the pits faded. Where each widget sits and how it looks
-come from a layout file and a theme file, and a change saved to either shows while `reo-app` runs.
+each with its class colour, licence, iRating and time, the driver's row marked in lime, cars
+lapping or lapped in their own colours and cars in the pits faded. Where each widget sits and how
+it looks come from a layout file and a theme file, and a change saved to either shows while
+`reo-app` runs.
 
 ## Running `reo-app`
 

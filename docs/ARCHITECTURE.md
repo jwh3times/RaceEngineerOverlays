@@ -283,7 +283,10 @@ map (2026-11-27 to 2026-12-07), which holds the decision behind each step.
    - **The default theme,** carried by the style table, as chosen with `/prototype` in
      [the visual identity decision](https://github.com/jwh3times/RaceEngineerOverlays/issues/64#issuecomment-7539162121):
      a dark slab of rows in Bahnschrift SemiCondensed with tabular figures, each car's class in the
-     sim's class colour, and the driver's row in amber.
+     sim's class colour, and the driver's row marked in lime. Its colours and opacities come from
+     Race Engineer Overlays identity 1.0 (`assets/brand/`): a carbon slab, ice text and alloy
+     secondary figures, a car lapping the driver in coral and one the driver is lapping in blue,
+     and a car in the pits faded to 0.68.
    - **Displays,** as decided in
      [the slice's spec](https://github.com/jwh3times/RaceEngineerOverlays/issues/64):
      - The layout places each widget on a named monitor, at one of nine anchors with an offset and

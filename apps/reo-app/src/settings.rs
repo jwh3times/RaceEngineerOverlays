@@ -318,11 +318,14 @@ mod tests {
             "never good: the default"
         );
 
-        let amber = theme::DEFAULT.replace("text = \"#E8EAED\"", "text = \"#FFB020\"");
-        assert_ne!(amber, theme::DEFAULT, "the default sets the text colour");
-        fs::write(&path, &amber).unwrap();
+        // A colour the default uses nowhere, so the read can't be the default.
+        assert!(!theme::DEFAULT.contains("#C040FF"));
+        let custom = theme::DEFAULT.replace("text = \"#F4F8FC\"", "text = \"#C040FF\"");
+        assert_ne!(custom, theme::DEFAULT, "the default sets the text colour");
+        fs::write(&path, &custom).unwrap();
         let good = setting.load().expect("a good theme is read");
-        assert_eq!(good.colors.text, reo_ui::Rgba::hex(0xFFB020));
+        assert_eq!(good.colors.text, reo_ui::Rgba::hex(0xC040FF));
+        assert_ne!(good, Style::default(), "the custom theme, not the default");
 
         fs::write(&path, theme::DEFAULT.replace("version = 1", "version = 9")).unwrap();
         assert_eq!(
