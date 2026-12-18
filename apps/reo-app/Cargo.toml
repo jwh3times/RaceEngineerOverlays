@@ -8,7 +8,7 @@ publish.workspace = true
 license.workspace = true
 repository.workspace = true
 
-# The end-user exe, `reo-app.exe` in the release zip: the name is settled.
+# The end-user exe, `reo-app.exe` in the release zip.
 [[bin]]
 name = "reo-app"
 path = "src/main.rs"

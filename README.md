@@ -29,9 +29,11 @@ it looks come from a layout file and a theme file, and a change saved to either 
 
 reo is an alpha. It needs Windows 10 22H2 or Windows 11.
 
-1. Download `race-engineer-overlays-<version>-windows-x64.zip` from the
+1. Download `race-engineer-overlays-v<version>-windows-x64.zip` from the
    [latest release](https://github.com/jwh3times/RaceEngineerOverlays/releases/latest).
 2. Unzip it into a folder of your choice, and run `reo-app.exe` from there.
+3. Look for reo's icon in the notification area: reo is running, and it shows Relative once you're
+   in an iRacing session.
 
 The alpha isn't signed (signing starts with 1.0), so Windows treats the download with suspicion:
 
@@ -39,8 +41,8 @@ The alpha isn't signed (signing starts with 1.0), so Windows treats the download
   info**, then **Run anyway**.
 - **Smart App Control**, where it is on, blocks reo. Turning it off is your decision.
 - **`SHA256SUMS.txt`**, published beside the zip in the release, verifies the download. In
-  PowerShell, `Get-FileHash <zip>` prints the zip's SHA-256, which must match the zip's line in
-  `SHA256SUMS.txt`.
+  PowerShell, `(Get-FileHash <zip>).Hash.ToLower()` prints the zip's SHA-256, which must match the
+  zip's line in `SHA256SUMS.txt`.
 
 Every merge to `main` publishes a release. Its zip holds `reo-app.exe`, the overlay, and `reo.exe`,
 the developer CLI (below), with `README.md`, `LICENSE`, `SECURITY.md` and the release notes as

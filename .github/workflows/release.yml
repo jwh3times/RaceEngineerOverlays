@@ -193,7 +193,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "gh release view $env:TAG failed" }
           Compress-Archive -Path $dir -DestinationPath "dist/$name.zip"
 
-          # Nothing is uploaded unless the zip lists every file a driver needs, the overlay first.
+          # Nothing is uploaded unless the zip lists every file a driver needs. The list is spelled
+          # out apart from the copy above on purpose: a file dropped from the copy must fail here.
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path "dist/$name.zip").Path)
           try { $entries = @($zip.Entries | ForEach-Object { $_.FullName -replace '\\', '/' }) }
