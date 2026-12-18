@@ -104,6 +104,18 @@ mod tests {
     #[test]
     fn the_shipped_icon_has_an_image_for_the_tray() {
         let favicon = include_bytes!("../../../assets/brand/favicon.ico");
-        assert!(pick(favicon, 16).is_some_and(|image| image.starts_with(b"\x89PNG")));
+        // The small-icon size at 100 %, 125 %, 150 %, 175 % and 200 %
+        // scaling: each has a PNG frame of exactly that width, so Windows
+        // never scales one.
+        for size in [16, 20, 24, 28, 32] {
+            let image = pick(favicon, size).expect("a frame for the tray");
+            assert!(
+                image.starts_with(b"\x89PNG"),
+                "the {size} px frame is a PNG"
+            );
+            // A PNG's width is the first field of its IHDR chunk.
+            let width = u32::from_be_bytes(image[16..20].try_into().unwrap());
+            assert_eq!(width, size, "the frame picked for {size} px");
+        }
     }
 }

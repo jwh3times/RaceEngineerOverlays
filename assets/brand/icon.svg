@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
-  <title>reo</title>
-  <rect width="32" height="32" rx="7" fill="#12161B"/>
-  <rect x="5" y="6.5" width="15" height="12" rx="2.5" fill="none" stroke="#F4F6F8" stroke-width="2.6"/>
-  <rect x="11" y="12.5" width="16" height="13" rx="2.5" fill="#FFB020" stroke="#12161B" stroke-width="2"/>
-  <path d="M14.5 19H23.5" fill="none" stroke="#12161B" stroke-width="2.4" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="16" height="16" viewBox="0 0 16 16"><rect x="0" y="0" width="16" height="16" rx="3.5" fill="#090F15" opacity="1"/><g transform="translate(1.5 3) scale(1)"><path fill="#F4F8FC" fill-rule="evenodd" d="M5 0H13L12 2H4ZM1 8H9L8 10H0Z"/><path fill="#D1FF38" fill-rule="evenodd" d="M2 3H5L3 7H0ZM6 3H13L11 7H4Z"/></g></svg>

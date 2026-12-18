@@ -107,8 +107,8 @@ Once a PR is open, read [docs/agents/merging.md](docs/agents/merging.md).
   and the default theme (`theme.toml`), each copied to the driver's settings folder on first run.
 - `docs/`: architecture and decisions; `docs/research/` holds dated research findings, and
   `docs/agents/` the settings the shared skills read.
-- `assets/brand/`: the reo icon, its SVG sources and the generated PNG and ICO files, with
-  `render-icon.mjs` to regenerate them (its `README.md`).
+- `assets/brand/`: the brand kit (identity 1.0, ADR 0004), with the reo icon set and
+  `render-icon.mjs`, its one generator; the folder's `README.md` describes the rest.
 - `scripts/`: repository scripts (Node, no dependencies) and their tests.
 - `tapes/`: local telemetry recordings for validation, ignored by git (rule 7). `reo record`
   writes its `.reo-tape` files here. It also holds `ai-race-10min.irdt` and `lmu-session.lmudt`,
