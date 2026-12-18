@@ -1,3 +1,0 @@
-### Changed
-
-- Relative's default theme draws in Race Engineer Overlays identity 1.0's colours instead of amber: a carbon slab with ice text and alloy secondary figures, the driver's row marked in lime (a lime band and a 4 px lime bar), a car lapping the driver in coral and one the driver is lapping in blue, and a car in the pits faded to 0.68. reo never changes a theme file it has already written, so a driver who has run `reo-app` before keeps the amber theme: to take the new default, quit `reo-app`, delete `theme.toml` from the settings folder (`%APPDATA%\reo\`) and start it again, which writes the new default there
