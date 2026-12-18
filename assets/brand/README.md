@@ -2,7 +2,9 @@
 
 Race Engineer Overlays identity 1.0: the mark, the wordmark and lockups, the palette, the UI
 icons, the campaign art, and the guides that explain them. This folder is the brand's source of
-record, committed whole in plain git ([ADR 0004](../../docs/adr/0004-brand-kit-in-plain-git.md)).
+record, committed in plain git ([ADR 0004](../../docs/adr/0004-brand-kit-in-plain-git.md)). Only
+the kit's Python rebuild script and its theme preset are left out: `render-icon.mjs` is the one
+generator of the icon set, and `data/theme.toml` the one default theme.
 
 Open the overview first, `REO-Overview.png`. The nine-page guide, `REO-Brand-Guide.pdf`, covers the
 mark, contrast, typography, spacing, voice and an example of Relative. The one-sheet,
@@ -18,14 +20,15 @@ It has two designs on the same 16-unit grid. They differ only in where the slant
 fall:
 
 - **The optical cut**, `favicon.svg`, draws every size up to 32 px. Its rows sit half a unit over,
-  so that every edge lands on a pixel boundary at 16 px and the rows stay sharp in the
+  so that every flat edge and every corner of a row lands on a pixel boundary at 16 px, and the
+  rows stay sharp in the
   notification area.
 - **The detailed design**, `icon.svg`, draws every size above 32 px.
 
 | File | Design | Use |
 | --- | --- | --- |
 | `favicon.svg` | optical cut | browser tab icon; the master for small sizes |
-| `favicon.ico` | optical cut at 16, 20, 24, 28 and 32 px; detailed at 40, 48, 64, 96, 128 and 256 px | older browsers; `reo-app`'s tray icon, embedded at build (`apps/reo-app/src/tray.rs`), which takes the frame for Windows' small-icon size: 16 px at 100 %, 20 at 125 %, 24 at 150 % and 32 at 200 % |
+| `favicon.ico` | optical cut at 16, 20, 24, 28 and 32 px; detailed at 40, 48, 64, 96, 128 and 256 px | older browsers; `reo-app`'s tray icon, embedded at build (`apps/reo-app/src/tray.rs`), which takes the frame for Windows' small-icon size: 16 px at 100 %, 20 at 125 %, 24 at 150 %, 28 at 175 % and 32 at 200 % |
 | `favicon-16.png` to `favicon-32.png` | optical cut | single small sizes |
 | `favicon-512.png` | optical cut | the small design at 512 px, for a tool that scales it down itself |
 | `icon.svg` | detailed | the master for large sizes |
@@ -36,7 +39,7 @@ The PNG sizes are 16, 20, 24, 28, 32 and 512 for `favicon-`, and 36, 40, 48, 64,
 
 ## Palette
 
-| Name | Colour | In the mark and Relative |
+| Name | Colour | In the mark and the identity's theme |
 | --- | --- | --- |
 | carbon | `#090F15` | the tile; Relative's slab |
 | pulse | `#D1FF38` | the lime row; the driver's row |
@@ -48,7 +51,8 @@ The PNG sizes are 16, 20, 24, 28, 32 and 512 for `favicon-`, and 36, 40, 48, 64,
 | rule | `#354452` | |
 
 `system/tokens.json` holds the palette and the identity's full native theme, and
-`system/reo.css` the same colours for web pages. The theme reo ships is `data/theme.toml`.
+`system/reo.css` the same colours for web pages. The theme reo ships, `data/theme.toml`, still
+draws Relative in its earlier amber colours until it takes these.
 
 ## The rest of the kit
 
@@ -99,7 +103,7 @@ channel differed by more than 8 outside the tile's rounded corners, where the tw
 methods round the arc differently (up to 15 at 32 px and below, 66 at 1024 px).
 
 After a change to the mark, rebuild `reo-app` to embed the new ICO, and check the tray icon in the
-notification area at 100 %, 125 %, 150 % and 200 % scaling, on a light and a dark taskbar.
+notification area at 100 %, 125 %, 150 %, 175 % and 200 % scaling, on a light and a dark taskbar.
 
 ## Linking them from a page
 

@@ -25,7 +25,8 @@ use windows::core::{HSTRING, w};
 
 use crate::{ico, settings};
 
-/// The icon, the brand's small design.
+/// The icon: the brand's mark, with a frame for each tray size (the optical
+/// cut up to 32 px).
 const ICON: &[u8] = include_bytes!("../../../assets/brand/favicon.ico");
 
 /// The message the icon sends its window.

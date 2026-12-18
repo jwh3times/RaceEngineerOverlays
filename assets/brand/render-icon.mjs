@@ -4,8 +4,9 @@
 //
 // The mark is identity 1.0's three timing rows: two ice rows and a lime row of a leading chip and
 // a bar, slanted, on a rounded carbon tile. Two designs share one 16-unit grid and differ only in
-// where the slanted edges fall. The optical cut (favicon.svg) moves them half a unit so that every
-// edge lands on a pixel boundary at 16 px, and draws every size up to 32 px. The detailed design
+// where the rows fall. The optical cut (favicon.svg) moves them half a unit so that every flat edge
+// and every corner lands on a pixel boundary at 16 px, and draws every size up to 32 px. The
+// detailed design
 // (icon.svg) draws every size above. Change an SVG, change its shapes here.
 //
 // Imported, it draws in memory: `render(size, design)` gives a size's RGBA pixels, and `FILES` and
@@ -120,11 +121,11 @@ function uniform(shapes, planes, x, y, h) {
 }
 
 /**
- * The icon at `size` px in `design` ("optical" or "detailed", default the one `designFor` picks):
+ * The icon at `size` px in `design`, "optical" or "detailed":
  * RGBA pixels, row by row. Each pixel is the average of a 16-by-16 grid of samples; a pixel that
  * lies wholly in one colour takes it without sampling, which gives the same result.
  */
-export function render(size, design = designFor(size)) {
+export function render(size, design) {
   const shapes = DESIGNS[design];
   if (!shapes) throw new Error(`unknown design ${design}`);
   const planes = shapes.map(({ shape }) => halfPlanes(shape));
@@ -194,7 +195,7 @@ function chunk(type, data) {
 }
 
 /** A PNG file of `size`-by-`size` RGBA pixels. */
-export function png(size, rgba) {
+function png(size, rgba) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
   ihdr.writeUInt32BE(size, 4);
@@ -235,7 +236,7 @@ function ico(entries) {
 }
 
 /** Writes the whole set into `out`, and returns the names written. */
-export function writeSet(out) {
+function writeSet(out) {
   mkdirSync(out, { recursive: true });
   const cache = new Map();
   const draw = (size, design) => {

@@ -104,9 +104,10 @@ mod tests {
     #[test]
     fn the_shipped_icon_has_an_image_for_the_tray() {
         let favicon = include_bytes!("../../../assets/brand/favicon.ico");
-        // The small-icon size at 100 %, 125 %, 150 % and 200 % scaling: each
-        // has a PNG frame of exactly that width, so Windows never scales one.
-        for size in [16, 20, 24, 32] {
+        // The small-icon size at 100 %, 125 %, 150 %, 175 % and 200 %
+        // scaling: each has a PNG frame of exactly that width, so Windows
+        // never scales one.
+        for size in [16, 20, 24, 28, 32] {
             let image = pick(favicon, size).expect("a frame for the tray");
             assert!(
                 image.starts_with(b"\x89PNG"),
