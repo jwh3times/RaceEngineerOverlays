@@ -167,12 +167,15 @@ jobs:
           git diff --stat
 
       - name: Build
-        run: cargo build --release --locked -p reo-cli
+        run: cargo build --release --locked -p reo-cli -p reo-app
 
+      # reo-app is windowless (the Windows subsystem), but a process started with its standard
+      # handles set, as bash does for `$(...)`, writes to them: `--version` is captured like reo's.
+      # Output that isn't captured comes back empty, and fails the check like a wrong version.
       - name: The binaries report the tag
         shell: bash
         run: |
-          for bin in reo; do
+          for bin in reo reo-app; do
             out=$("./target/release/${bin}.exe" --version)
             echo "$out"
             [ "$out" = "${bin} ${TAG#v}" ] || { echo "::error::${bin} reports '${out}', not ${TAG#v}"; exit 1; }
@@ -185,10 +188,22 @@ jobs:
           $name = "race-engineer-overlays-$env:TAG-windows-x64"
           $dir = "dist/$name"
           New-Item -ItemType Directory -Force $dir | Out-Null
-          Copy-Item target/release/reo.exe, README.md, LICENSE, SECURITY.md $dir
+          Copy-Item target/release/reo-app.exe, target/release/reo.exe, README.md, LICENSE, SECURITY.md $dir
           gh release view $env:TAG --json body --jq .body | Set-Content -Encoding utf8NoBOM "$dir/RELEASE-NOTES.md"
           if ($LASTEXITCODE -ne 0) { throw "gh release view $env:TAG failed" }
           Compress-Archive -Path $dir -DestinationPath "dist/$name.zip"
+
+          # Nothing is uploaded unless the zip lists every file a driver needs. The list is spelled
+          # out apart from the copy above on purpose: a file dropped from the copy must fail here.
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path "dist/$name.zip").Path)
+          try { $entries = @($zip.Entries | ForEach-Object { $_.FullName -replace '\\', '/' }) }
+          finally { $zip.Dispose() }
+          $entries
+          $missing = @('reo-app.exe', 'reo.exe', 'README.md', 'LICENSE', 'SECURITY.md', 'RELEASE-NOTES.md' |
+            Where-Object { "$name/$_" -notin $entries })
+          if ($missing) { throw "the zip lacks $($missing -join ', ')" }
+
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $name.zip" | Set-Content -Encoding utf8NoBOM dist/SHA256SUMS.txt
           gh release upload $env:TAG "dist/$name.zip" dist/SHA256SUMS.txt --clobber

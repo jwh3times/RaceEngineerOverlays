@@ -28,7 +28,8 @@ and in the scheduled review. These facts apply to this repository only.
 
 `.github/workflows/ci.yml` runs three jobs, all required on `main`: `rust` (on `windows-latest`:
 `rustup toolchain install`, then `cargo fmt --all --check`, `cargo clippy --workspace
---all-targets --locked -- -D warnings` and `cargo test --workspace --locked`), `changelog`
+--all-targets --locked -- -D warnings`, `cargo test --workspace --locked`, and a debug build of
+`reo-app` whose `--version` output must be captured), `changelog`
 (`node scripts/check-changelog.mjs`) and `agents` (the repository scripts on Node 26).
 `release.yml` runs on a push to `main`: `tag` stamps the changelog and tags the merge, and
 `package` builds the release zip on Windows.

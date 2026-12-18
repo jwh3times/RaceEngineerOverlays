@@ -32,6 +32,17 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      # reo-app is windowless, and the release job reads its `--version` through a pipe to check
+      # that it reports the tag. Proven here on every run, so a pull request that breaks the capture
+      # fails before a release relies on it.
+      - name: The windowless reo-app's --version is captured
+        shell: bash
+        run: |
+          cargo build --locked -p reo-app
+          want="reo-app $(tr -d '\r\n' < VERSION)"
+          out=$(./target/debug/reo-app.exe --version)
+          echo "$out"
+          [ "$out" = "$want" ] || { echo "::error::reo-app reports '${out}', not '${want}'"; exit 1; }
 
   # The pull request's changelog fragment parses, and it leaves CHANGELOG.md's sections and other
   # merges' fragments alone (`Scheme: stamp-on-tag`, docs/agents/releases.md). It never requires a

@@ -2,10 +2,10 @@
 
 ## Doc map
 
-- `README.md`: what Race Engineer Overlays is, its status, building from source and the `reo`
-  CLI's main commands; for users and contributors. Update when a `reo` command or flag changes
-  (`apps/reo-cli/src/main.rs`), when what `reo-app` shows or how it starts and stops changes
-  (`apps/reo-app/src/main.rs`), when the release zip's contents change
+- `README.md`: what Race Engineer Overlays is, its status, installing reo from the release zip,
+  building from source and the `reo` CLI's main commands; for users and contributors. Update when
+  a `reo` command or flag changes (`apps/reo-cli/src/main.rs`), when what `reo-app` shows or how
+  it starts and stops changes (`apps/reo-app/src/main.rs`), when the release zip's contents change
   (`.github/workflows/release.yml`'s `package` job), when a build step or the toolchain pin
   (`rust-toolchain.toml`) changes, or when a shipped data file under `data/` (the default layout
   and theme) is added, removed or changes what it holds.
