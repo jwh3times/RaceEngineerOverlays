@@ -15,6 +15,14 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.60] - 2026-12-18
+
+### Added
+
+- A landing site, one static page in `site/` that Cloudflare Workers serves: what reo does, an illustrative Relative, the install steps for the unsigned alpha, and a download button that names the latest release's version and size and links its zip and `SHA256SUMS.txt`. The page asks GitHub's API for the latest release on load; when the API fails or the release lacks either file, both links stay on the releases page. It ships its own fonts, under the SIL Open Font License, a content security policy that allows only its own files and GitHub's API, and no analytics. It isn't live until the maintainer connects Cloudflare's Workers Builds
+- `assets/social/render.mjs` renders the repository's social preview, the site's og:image and its hero image from the brand kit with headless Edge, in the campaign's layout, saying "alpha"
+- CI's `agents` job checks the site: every local link, stylesheet, script and font names a file it serves, in the same case; every font ships with its licence; and the Wrangler config sits outside the files it serves
+
 ## [0.1.59] - 2026-12-18
 
 ### Added
