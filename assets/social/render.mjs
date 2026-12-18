@@ -13,7 +13,7 @@
 // Needs only Node and Edge.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -38,11 +38,27 @@ const CARDS = [
 
 const HERO = { out: "site/public/images/hero.webp", src: "/assets/brand/campaign/chase.png", width: 1600, quality: 0.72 };
 
-// Serves the repository's files, read-only, to Edge.
+// The folders the pages load from. Nothing else in the repository is served: the server is open to
+// every local process while it runs, and tapes/ holds driver names.
+const SERVED = ["assets", "site/public"].map((folder) => path.join(root, folder) + path.sep);
+
+// The file a request names, or null when it isn't a file in a served folder.
+function servedFile(url) {
+  let local;
+  try {
+    local = path.join(root, decodeURIComponent(new URL(url, "http://x").pathname));
+  } catch {
+    return null;
+  }
+  const inside = SERVED.some((folder) => local.startsWith(folder));
+  return inside && existsSync(local) && statSync(local).isFile() ? local : null;
+}
+
+// Serves the pages' files, read-only, to Edge.
 function serve() {
   const server = createServer((request, response) => {
-    const local = path.join(root, decodeURIComponent(new URL(request.url, "http://x").pathname));
-    if (!local.startsWith(root + path.sep) || !existsSync(local)) {
+    const local = servedFile(request.url);
+    if (!local) {
       response.writeHead(404).end();
       return;
     }
@@ -51,6 +67,9 @@ function serve() {
   });
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
 }
+
+// How long one Edge run may take before it is stopped: `--virtual-time-budget` asks for 8 s.
+const EDGE_TIMEOUT_MS = 60_000;
 
 // Edge, headless, in a throwaway profile; returns its stdout.
 async function runEdge(args) {
@@ -67,14 +86,26 @@ async function runEdge(args) {
         `--user-data-dir=${profile}`,
         "--virtual-time-budget=8000",
         ...args,
-      ]);
+      ], { stdio: ["ignore", "pipe", "ignore"] }); // Edge's stderr is chatty; an unread pipe stalls it.
       let out = "";
+      const timer = setTimeout(() => {
+        child.kill();
+        reject(new Error(`Edge took more than ${EDGE_TIMEOUT_MS / 1000} s: ${args.at(-1)}`));
+      }, EDGE_TIMEOUT_MS);
       child.stdout.on("data", (chunk) => (out += chunk));
-      child.on("error", reject);
-      child.on("close", (code) => (code === 0 ? resolve(out) : reject(new Error(`Edge exited with ${code}`))));
+      child.on("error", (error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        if (code === 0) resolve(out);
+        else reject(new Error(`Edge exited with ${code}`));
+      });
     });
   } finally {
-    rmSync(profile, { recursive: true, force: true });
+    // Edge's helper processes can hold the profile for a moment after it exits.
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 }
 

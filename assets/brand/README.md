@@ -77,7 +77,8 @@ Relative in these colours, and the style table's built-in default matches it.
   | `cockpit` | 1920 × 1080 |
 
   New artwork uses Barlow Condensed Bold Italic, DM Mono Regular and Inter Regular and Bold. The
-  font files are not included.
+  kit includes no font files; the landing site ships their latin subsets, each with its
+  `OFL.txt`, in `site/public/fonts/` (`site/README.md`).
 
 Naming: "Race Engineer Overlays" on first mention, reo in prose, and the exact `reo-app` and `reo`
 in commands.

@@ -26,7 +26,7 @@
   --class-a: #7FB2FF;
   --class-b: #FFB869;
   --licence-a: #1F5FD1;
-  --licence-b: #1D8A4D;
+  --licence-b: #1A7F47; /* white chip text at 5.0:1, above AA's 4.5:1 */
 }
 
 * { box-sizing: border-box; }

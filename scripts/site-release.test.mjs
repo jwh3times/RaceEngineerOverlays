@@ -105,6 +105,20 @@ describe("pickDownload", () => {
         { ...SUMS, browser_download_url: "http://github.com/jwh3times/RaceEngineerOverlays/releases/download/v0.1.59/SHA256SUMS.txt" },
       ]),
       "assets that are names, not objects": release([ZIP.name, SUMS.name]),
+      // Starts with this repository's download prefix, but a browser resolves the dot segments
+      // to another repository's release.
+      "a zip URL that climbs out of this repository": release([
+        { ...ZIP, browser_download_url: `${DOWNLOAD}/../../../../someone/else/releases/download/v9.9.9/x.zip` },
+        SUMS,
+      ]),
+      "a zip URL from another release": release([
+        { ...ZIP, browser_download_url: `${DOWNLOAD}/v0.1.58/race-engineer-overlays-v0.1.59-windows-x64.zip` },
+        SUMS,
+      ]),
+      "a checksums URL from another release": release([
+        ZIP,
+        { ...SUMS, browser_download_url: `${DOWNLOAD}/v0.1.58/SHA256SUMS.txt` },
+      ]),
     };
     for (const [what, body] of Object.entries(malformed)) {
       let picked;
@@ -127,5 +141,10 @@ describe("formatSize", () => {
   test("under a megabyte, whole kilobytes", () => {
     assert.equal(formatSize(900_000), "879 KB"); // 878.9 KiB
     assert.equal(formatSize(114), "1 KB");
+  });
+
+  test("a size that rounds up to 1024 KB shows as a megabyte", () => {
+    assert.equal(formatSize(1_048_064), "1.0 MB"); // 1023.5 KiB
+    assert.equal(formatSize(1_048_063), "1023 KB"); // 1023.499 KiB
   });
 });

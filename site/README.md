@@ -1,10 +1,10 @@
 # The landing site
 
-One static page where a driver finds reo and downloads it: what reo does, the latest release, an
-example of Relative and the install steps for the alpha. Cloudflare serves it as a Worker with
-static assets and no script, at `race-engineer-overlays.<account>.workers.dev` until a custom
-domain is added. Plain HTML, CSS and a few lines of JavaScript: no build step, no dependencies, no
-analytics.
+One static page where a driver finds Race Engineer Overlays (reo) and downloads it: what reo does,
+the latest release, an example of Relative and the install steps for the alpha. Cloudflare serves
+it as a Worker with static assets and no script, at `race-engineer-overlays.<account>.workers.dev`
+until a custom domain is added. Plain HTML, CSS and a few lines of JavaScript: no build step, no
+dependencies, no analytics.
 
 ## What's here
 
@@ -41,9 +41,13 @@ node --test scripts/site-release.test.mjs   # the download picker
 
 CI's `agents` job runs both. `check-site.mjs` fails when:
 
-- a local `href`, `src` or `url()` names a file outside `public/` or one that doesn't exist;
-- a font has no `OFL.txt` beside it;
-- the config's assets directory is missing or contains the config.
+- a local reference names a file outside `public/`, one that doesn't exist, or one whose name
+  differs in case (Cloudflare's names are case-sensitive, Windows' aren't). It reads `href` and
+  `src` attributes and `url()` in HTML, `url()` and `@import` in CSS, and module imports in
+  JavaScript, which must start with `./`, `../` or `/`. It doesn't read `srcset`;
+- a malformed `%` escape in a reference, or a `wrangler.jsonc` it can't read;
+- a font in `public/` has no `OFL.txt` beside it;
+- the config's assets directory is missing, outside `site/`, or contains the config.
 
 ## Seeing it locally
 

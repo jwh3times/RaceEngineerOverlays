@@ -131,6 +131,73 @@ describe("checkSite", () => {
     assert.match(checkSite(site({ ...GOOD, "wrangler.jsonc": absent })).join("\n"), /assets/);
   });
 
+  test("an assets directory outside the site fails, without reading it", () => {
+    const outside = mkdtempSync(path.join(tmpdir(), "check-site-outside-"));
+    try {
+      writeFileSync(path.join(outside, "index.html"), '<a href="missing.html">x</a>');
+      const directory = path.relative(root, outside).replaceAll("\\", "/");
+      const config = GOOD["wrangler.jsonc"].replace('"./public"', JSON.stringify(directory));
+      const problems = checkSite(site({ ...GOOD, "wrangler.jsonc": config }));
+      assert.equal(problems.length, 1, problems.join("; "));
+      assert.match(problems[0], /not a folder in the site/);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  test("a config that is missing or isn't JSON, or a malformed escape in a link, is a problem, not a crash", () => {
+    const broken = {
+      "a config that isn't JSON": { ...GOOD, "wrangler.jsonc": '{ "assets": { "directory": "./public" ' },
+      "a missing config": { ...GOOD, "wrangler.jsonc": undefined },
+      "a malformed escape": { ...GOOD, "public/index.html": GOOD["public/index.html"].replace('href="styles.css"', 'href="100%.css"') },
+    };
+    for (const [what, files] of Object.entries(broken)) {
+      rmSync(root, { recursive: true, force: true });
+      mkdirSync(root);
+      let problems;
+      assert.doesNotThrow(() => {
+        problems = checkSite(site(files));
+      }, what);
+      assert.equal(problems.length, 1, `${what}: ${problems.join("; ")}`);
+    }
+  });
+
+  test("a comma before a bracket inside a config string is kept", () => {
+    const files = Object.fromEntries(
+      Object.entries(GOOD).map(([name, text]) => [name.replace(/^public\//, "pub,]lic/"), text]),
+    );
+    files["wrangler.jsonc"] = GOOD["wrangler.jsonc"].replace('"./public"', '"./pub,]lic",');
+    assert.deepEqual(checkSite(site(files)), []);
+  });
+
+  test("other ways of naming a missing file each fail", () => {
+    const cases = {
+      "a JS module import": ["public/main.js", "", 'import { pick } from "./release.js";\n', /release\.js/],
+      "a bare JS module specifier": ["public/main.js", "", 'import "release.js";\n', /release\.js/],
+      "an unquoted attribute": ["public/index.html", 'href="styles.css"', "href=style.css", /style\.css/],
+      "a value holding an apostrophe": ["public/index.html", 'href="styles.css"', `href="it's.css"`, /it's\.css/],
+      "a CSS @import": ["public/styles.css", "@font-face", '@import "base.css";\n@font-face', /base\.css/],
+      "a name in the wrong case": ["public/index.html", 'href="styles.css"', 'href="Styles.css"', /Styles\.css/],
+    };
+    for (const [what, [file, from, to, named]] of Object.entries(cases)) {
+      rmSync(root, { recursive: true, force: true });
+      mkdirSync(root);
+      const text = from === "" ? to + GOOD[file] : GOOD[file].replace(from, to);
+      const problems = checkSite(site({ ...GOOD, [file]: text }));
+      assert.equal(problems.length, 1, `${what}: ${problems.join("; ")}`);
+      assert.match(problems[0], named, what);
+    }
+  });
+
+  test("a JS module import of a file that exists passes", () => {
+    const files = { ...GOOD, "public/main.js": 'import { pick } from "./release.js";\nimport "/lib/x.js";\n', "public/release.js": "", "public/lib/x.js": "" };
+    assert.deepEqual(checkSite(site(files)), []);
+  });
+
+  test("a font outside the assets directory isn't served, so it needs no licence", () => {
+    assert.deepEqual(checkSite(site({ ...GOOD, ".wrangler/tmp/font.woff2": "wOF2", "node_modules/x/x.ttf": "" })), []);
+  });
+
   test("a query or fragment on a local link is ignored, and a folder isn't a file", () => {
     const ok = GOOD["public/index.html"].replace('href="styles.css"', 'href="styles.css?v=2#top"');
     assert.deepEqual(checkSite(site({ ...GOOD, "public/index.html": ok })), []);
