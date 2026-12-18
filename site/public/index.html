@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Race Engineer Overlays: live relative timing for iRacing</title>
+  <meta name="description" content="Race Engineer Overlays (reo) draws Relative over iRacing: the cars nearest you on track, ahead and behind, with the time to each. A free Windows alpha.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#090F15">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Race Engineer Overlays">
+  <meta property="og:title" content="Race Engineer Overlays: live relative timing for iRacing">
+  <meta property="og:description" content="Relative over iRacing: the cars nearest you on track, ahead and behind, with the time to each. A free Windows alpha.">
+  <meta property="og:image" content="https://raw.githubusercontent.com/jwh3times/RaceEngineerOverlays/main/assets/social/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A graphite race car with a lime stripe turns right at sunset. The headline reads “Know the gap.” Race Engineer Overlays: live relative timing for iRacing. Alpha for Windows.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/jwh3times/RaceEngineerOverlays/main/assets/social/og-image.png">
+
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 20x20 24x24 28x28 32x32 40x40 48x48 64x64 96x96 128x128 256x256">
+  <link rel="apple-touch-icon" href="/icon-180.png">
+  <link rel="preload" href="fonts/barlow-condensed/barlow-condensed-700-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/inter/inter-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="reo.css">
+  <link rel="stylesheet" href="site.css">
+  <script type="module" src="main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#install">Skip to the install steps</a>
+
+  <header class="hero">
+    <div class="wrap">
+      <img class="lockup" src="images/full-night.svg" width="390" height="44" alt="Race Engineer Overlays">
+      <h1><span>Know</span> <span class="pulse">the gap.</span></h1>
+      <p class="lede">Race Engineer Overlays (reo) draws Relative over iRacing: the cars nearest you on track, ahead and behind, with the time to each and your own row in lime.</p>
+      <div class="download">
+        <a class="reo-button" id="download" href="https://github.com/jwh3times/RaceEngineerOverlays/releases/latest">Download the latest release</a>
+        <a class="checksums" id="checksums" href="https://github.com/jwh3times/RaceEngineerOverlays/releases/latest">SHA256SUMS.txt</a>
+      </div>
+      <p class="stage">alpha · Windows 10 22H2 or Windows 11</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="relative wrap" aria-labelledby="relative-title">
+      <div class="prose">
+        <h2 id="relative-title">Relative</h2>
+        <p>Relative lists the cars physically nearest you on track, ahead and behind, with the time to each. Your own row is marked in lime. A car lapping you shows in coral, and a car you're lapping in blue. Each car's class colour and licence come from iRacing.</p>
+        <p>Place it on any monitor, and set its size and look in two settings files that reo reloads while it runs.</p>
+      </div>
+      <figure class="example">
+        <div class="reo-slab" role="img" aria-label="An example of Relative with five rows. Your row, A. Ellis in seventh, is marked in lime. S. Becker is 0.6 seconds ahead and M. Park 0.8 seconds behind. N. Duarte, in coral, is lapping you, and L. Costa, in blue, is a car you're lapping.">
+          <div class="reo-head"><span>Relative</span><span class="reo-session">L12 · 31:12</span></div>
+          <div class="reo-row" data-class="a"><span class="reo-pos">2</span><span class="reo-num">#18</span><span class="reo-name" data-lapping>N. Duarte</span><span class="reo-lic" data-lic="a">A 3.67</span><span class="reo-rating">4.2k</span><span class="reo-gap">2.4</span></div>
+          <div class="reo-row" data-class="b"><span class="reo-pos">6</span><span class="reo-num">#23</span><span class="reo-name">S. Becker</span><span class="reo-lic" data-lic="b">B 2.91</span><span class="reo-rating">2.8k</span><span class="reo-gap">0.6</span></div>
+          <div class="reo-row" data-class="b" data-driver><span class="reo-pos">7</span><span class="reo-num">#71</span><span class="reo-name">A. Ellis</span><span class="reo-lic" data-lic="a">A 3.42</span><span class="reo-rating">3.1k</span><span class="reo-gap"></span></div>
+          <div class="reo-row" data-class="b"><span class="reo-pos">8</span><span class="reo-num">#14</span><span class="reo-name">M. Park</span><span class="reo-lic" data-lic="a">A 3.08</span><span class="reo-rating">2.7k</span><span class="reo-gap">0.8</span></div>
+          <div class="reo-row" data-class="b"><span class="reo-pos">16</span><span class="reo-num">#51</span><span class="reo-name" data-lapped>L. Costa</span><span class="reo-lic" data-lic="b">B 3.24</span><span class="reo-rating">2.1k</span><span class="reo-gap">3.2</span></div>
+        </div>
+        <figcaption>Illustrative: the names, ratings and times are examples, not a real session.</figcaption>
+      </figure>
+    </section>
+
+    <section class="install wrap" id="install" aria-labelledby="install-title">
+      <h2 id="install-title">Install the alpha</h2>
+      <ol class="steps">
+        <li>Download the zip above, and unzip it into a folder of your choice.</li>
+        <li>Run <code>reo-app.exe</code>. It has no window: look for reo's icon in the notification area. Its menu has <strong>Open settings folder</strong> and <strong>Quit</strong>.</li>
+        <li>Run iRacing in <strong>borderless</strong> or <strong>windowed</strong> mode. Exclusive fullscreen draws over every other window, so reo can't show over it. Relative appears once you're in a session.</li>
+      </ol>
+
+      <div class="notes">
+        <div>
+          <h3>The alpha isn't signed</h3>
+          <ul>
+            <li><strong>SmartScreen</strong> says “Windows protected your PC” the first time you run it. Choose <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+            <li><strong>Smart App Control</strong>, where it is on, blocks reo. Turning it off is your decision.</li>
+            <li><strong><code>SHA256SUMS.txt</code></strong>, beside the zip in the release, verifies the download. In PowerShell, <code>(Get-FileHash &lt;zip&gt;).Hash.ToLower()</code> must match the zip's line in it.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Logs</h3>
+          <p>reo logs to <code>%LOCALAPPDATA%\reo\logs\reo-app.log</code> and keeps the previous run's log beside it as <code>reo-app.1.log</code>. Attach both to a bug report.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <a href="https://github.com/jwh3times/RaceEngineerOverlays">Source on GitHub</a>
+    <a href="https://github.com/jwh3times/RaceEngineerOverlays/blob/main/LICENSE">AGPL-3.0-only</a>
+    <a href="https://github.com/jwh3times/RaceEngineerOverlays/issues/new">Report a bug</a>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<!--
+  Encodes an image as WebP for render.mjs: ?src=<path>&width=<px>&quality=<0..1>. Draws the image
+  scaled to `width` on a canvas, and writes the WebP data URL into #out, which render.mjs reads
+  from Edge's --dump-dom.
+-->
+<html lang="en">
+<head><meta charset="utf-8"></head>
+<body>
+<pre id="out"></pre>
+<script>
+  const params = new URLSearchParams(location.search);
+  const image = new Image();
+  image.onload = () => {
+    const width = Number(params.get("width"));
+    const height = Math.round((image.naturalHeight * width) / image.naturalWidth);
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    context.imageSmoothingQuality = "high";
+    context.drawImage(image, 0, 0, width, height);
+    document.getElementById("out").textContent = canvas.toDataURL("image/webp", Number(params.get("quality")));
+  };
+  image.onerror = () => {
+    document.getElementById("out").textContent = "error: could not load " + params.get("src");
+  };
+  image.src = params.get("src");
+</script>
+</body>
+</html>

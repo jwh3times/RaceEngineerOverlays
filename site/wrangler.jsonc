@@ -1,0 +1,9 @@
+// The landing site: a Worker with static assets and no script (site/README.md).
+// Everything in `public/` is served; this file sits outside it, so it never is.
+{
+  "name": "race-engineer-overlays",
+  "compatibility_date": "2026-12-18",
+  "assets": {
+    "directory": "./public"
+  }
+}

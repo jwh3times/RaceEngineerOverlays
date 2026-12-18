@@ -12,3 +12,5 @@
 node_modules/
 /dist/
 *.log
+# Wrangler's local state, from `npx wrangler dev` in site/.
+.wrangler/

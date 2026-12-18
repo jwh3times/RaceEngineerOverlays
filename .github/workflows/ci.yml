@@ -96,5 +96,10 @@ jobs:
       - name: Cargo version matches VERSION
         run: node scripts/check-cargo-version.mjs
 
+      # The landing site: local links resolve, every font ships with its OFL licence, and the
+      # Wrangler config sits outside the assets it serves (site/README.md).
+      - name: Landing site
+        run: node scripts/check-site.mjs
+
       - name: Script tests
         run: node --test "scripts/*.test.mjs"

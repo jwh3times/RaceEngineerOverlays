@@ -50,6 +50,11 @@
 - `assets/brand/campaign/copy.md`: the kit's campaign copy and image descriptions, which give the
   campaign images their alt text. `frozen`: it is the kit's own text, replaced only by a new
   revision of the kit.
+- `site/README.md`: the landing site: its files, its checks, seeing it locally, the images
+  `assets/social/render.mjs` renders, and how Workers Builds deploys it. Update when a file in
+  `site/` is added or removed, `site/wrangler.jsonc` or `site/public/_headers` changes, the page's
+  API call or fallback (`site/public/main.js`) changes, what `scripts/check-site.mjs` checks
+  changes, or `assets/social/render.mjs`'s outputs change.
 - `docs/agents/*.md`: settings the shared skills read. Update when this repository's process
   changes, or the `main` or tag rulesets do (`open-pr.md` lists the `main` rules, `releases.md`
   and `merging.md` the tag rules).

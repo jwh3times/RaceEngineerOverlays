@@ -60,7 +60,8 @@ node scripts/lint-agent-neutrality.mjs   # skill and agent sources read correctl
 node scripts/check-docs.mjs              # doc links resolve and docs/agents/docs.md maps every doc
 node scripts/check-cargo-version.mjs     # Cargo.toml's workspace version matches VERSION
 node scripts/check-changelog.mjs         # the branch's changelog.d/ fragment is valid
-node --test "scripts/*.test.mjs"         # tests for the scripts
+node scripts/check-site.mjs              # site links resolve, fonts are licensed, config isn't served
+node --test "scripts/*.test.mjs"         # tests for the scripts, and the site's download picker
 ```
 
 These two preview what the next release will do, and only run by hand. After the merge,
@@ -109,6 +110,10 @@ Once a PR is open, read [docs/agents/merging.md](docs/agents/merging.md).
   `docs/agents/` the settings the shared skills read.
 - `assets/brand/`: the brand kit (identity 1.0, ADR 0004), with the reo icon set and
   `render-icon.mjs`, its one generator; the folder's `README.md` describes the rest.
+- `assets/social/`: the social preview and the site's og:image, and `render.mjs`, which renders
+  them and the site's hero image with headless Edge (`site/README.md`).
+- `site/`: the landing site, one static page served by Cloudflare Workers static assets from
+  `site/public/`, with its Wrangler config beside it; `site/README.md` describes it.
 - `scripts/`: repository scripts (Node, no dependencies) and their tests.
 - `tapes/`: local telemetry recordings for validation, ignored by git (rule 7). `reo record`
   writes its `.reo-tape` files here. It also holds `ai-race-10min.irdt` and `lmu-session.lmudt`,
