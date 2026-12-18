@@ -25,14 +25,35 @@ lapping or lapped in their own colours and cars in the pits faded. Where each wi
 it looks come from a layout file and a theme file, and a change saved to either shows while
 `reo-app` runs.
 
-## Running `reo-app`
+## Installing reo
+
+reo is an alpha. It needs Windows 10 22H2 or Windows 11.
+
+1. Download `race-engineer-overlays-<version>-windows-x64.zip` from the
+   [latest release](https://github.com/jwh3times/RaceEngineerOverlays/releases/latest).
+2. Unzip it into a folder of your choice, and run `reo-app.exe` from there.
+
+The alpha isn't signed (signing starts with 1.0), so Windows treats the download with suspicion:
+
+- **SmartScreen** says "Windows protected your PC" the first time you run it. Choose **More
+  info**, then **Run anyway**.
+- **Smart App Control**, where it is on, blocks reo. Turning it off is your decision.
+- **`SHA256SUMS.txt`**, published beside the zip in the release, verifies the download. In
+  PowerShell, `Get-FileHash <zip>` prints the zip's SHA-256, which must match the zip's line in
+  `SHA256SUMS.txt`.
+
+Every merge to `main` publishes a release. Its zip holds `reo-app.exe`, the overlay, and `reo.exe`,
+the developer CLI (below), with `README.md`, `LICENSE`, `SECURITY.md` and the release notes as
+`RELEASE-NOTES.md`. There are no automatic updates yet: to move to a newer release, quit reo and
+replace its folder with the new zip's. Your layout and theme stay in `%APPDATA%\reo\`. An installer
+with updates replaces the zip later in the alpha.
+
+### Running `reo-app`
 
 Start `reo-app.exe` before or after iRacing, and leave it running: it waits for the sim, and shows
 its widgets only while you're in a session. It has no window. Its icon in the notification area
 has **Open settings folder**, which opens `%APPDATA%\reo\`, and **Quit**, which stops it. Only one
-runs at a time: starting it again leaves the first one running. It needs Windows 10 22H2 or
-Windows 11. Until the install slice, the release zip carries only the `reo` CLI: build `reo-app`
-from source (below).
+runs at a time: starting it again leaves the first one running.
 
 Run iRacing in **borderless** or **windowed** mode. Exclusive fullscreen draws over every other
 window, overlays included, so reo can't show over it.
@@ -84,13 +105,10 @@ ID, the session's IDs (enough to look the race up on iRacing) and your car setup
 removed. Keep your tapes to yourself: don't post them or attach them to issues. `reo record` says
 this every time it runs.
 
-Every merge to `main` publishes a GitHub Release with a Windows x64 zip containing `reo.exe`,
-`README.md`, `LICENSE`, `SECURITY.md` and the release notes as `RELEASE-NOTES.md`, plus
-`SHA256SUMS.txt`.
-
 ## Building from source
 
-Windows, with the Rust toolchain from [rustup](https://rustup.rs/). `rust-toolchain.toml` pins Rust
+For contributors; to race with reo, install it from a release (above). Building needs Windows,
+with the Rust toolchain from [rustup](https://rustup.rs/). `rust-toolchain.toml` pins Rust
 1.100, which rustup installs on the first build.
 
 ```bash

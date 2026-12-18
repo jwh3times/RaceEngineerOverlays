@@ -50,10 +50,12 @@ notice and skips `package`; the next merge's run releases and packages both.
 **Then the `package` job** builds each released tag on Windows from the tag itself and uploads
 `race-engineer-overlays-v<x.y.z>-windows-x64.zip` and `SHA256SUMS.txt` to its Release. Confirm with
 `gh release view v<x.y.z> --json assets --jq '.assets[].name'`. Its "The binaries report the tag"
-step fails when `reo --version` does not print the tag's version, which
-means the version stamping (`scripts/check-cargo-version.mjs --set`) did not reach the build. A
-failed `package` job leaves the Release without its zip: re-run that job; `--clobber` replaces any
-partial upload.
+step fails when `reo --version` or `reo-app --version` does not print the tag's version, which
+means the version stamping (`scripts/check-cargo-version.mjs --set`) did not reach the build, or,
+for the windowless `reo-app`, that its output was not captured. Its "Package and upload" step
+fails before uploading when the zip lacks `reo-app.exe`, `reo.exe`, `README.md`, `LICENSE`,
+`SECURITY.md` or `RELEASE-NOTES.md`; the step's log lists the zip's entries. A failed `package`
+job leaves the Release without its zip: re-run that job; `--clobber` replaces any partial upload.
 
 **Tags are permanent.** The `Version tags` ruleset blocks updating or deleting any `refs/tags/v*`
 tag, with no bypass actor (`gh api repos/jwh3times/RaceEngineerOverlays/rulesets/<id>`, the id from
