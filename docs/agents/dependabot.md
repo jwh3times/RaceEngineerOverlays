@@ -25,6 +25,9 @@ and in the scheduled review. These facts apply to this repository only.
   (the MSRV). Dependabot does not bump it.
 - **Node 26** (`.nvmrc`) runs the repository scripts, which have no dependencies and no
   `package.json`.
+- **The landing site** (`site/`) has no dependencies and no `package.json` either, so Dependabot
+  never bumps anything for it. Workers Builds deploys it with whatever `npx wrangler` fetches at
+  build time (`site/README.md`).
 
 `.github/workflows/ci.yml` runs three jobs, all required on `main`: `rust` (on `windows-latest`:
 `rustup toolchain install`, then `cargo fmt --all --check`, `cargo clippy --workspace

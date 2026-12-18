@@ -13,7 +13,8 @@
    `cargo test --workspace --locked` must pass. CI's `rust` job runs these, with
    `cargo fmt --all --check` in place of the formatter, then checks that the windowless
    `reo-app --version` is captured, as the release relies on; its `agents` and `changelog` jobs
-   check the repository scripts and docs (the first `node` block under "Commands" in AGENTS.md).
+   check the repository scripts, the docs and the landing site (the first `node` block under
+   "Commands" in AGENTS.md).
    Describe a user-visible change in a `changelog.d/` fragment, never in `CHANGELOG.md` itself
    ([changelog.d/README.md](changelog.d/README.md)).
 3. A bug fix needs a test that fails without it. Tests build synthetic data rather than reading a
