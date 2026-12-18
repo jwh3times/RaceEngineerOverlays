@@ -17,7 +17,8 @@
 - Repo root: `node scripts/check-docs.mjs`.
 - Repo root: `node scripts/check-cargo-version.mjs`, fixed by
   `node scripts/check-cargo-version.mjs --set <VERSION's value> && cargo update --workspace`.
-- Repo root: `node --test "scripts/*.test.mjs"`, only when `scripts/` changed.
+- Repo root: `node --test "scripts/*.test.mjs"`, only when `scripts/` or `assets/brand/` changed
+  (`scripts/brand-icons.test.mjs` checks the icon set there).
 
 CI runs the `cargo` entries in its `rust` job on `windows-latest`, and every `node` entry above in
 its `agents` job on every run, the script tests included. The `changelog` job runs the `Changelog

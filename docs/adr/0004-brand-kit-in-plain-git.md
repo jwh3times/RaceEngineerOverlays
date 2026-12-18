@@ -3,9 +3,9 @@
 reo's identity (Race Engineer Overlays identity 1.0) lives in the repository in full under
 `assets/brand/`. That covers the icon set, the identity lockups, the UI icons, the brand guide and
 one-sheet PDFs, and the campaign art. The campaign art includes six layered SVGs of about 2.4 MB
-each with the photo embedded, plus their PNGs: about 30 MB in all. These files are ordinary git
-objects, not Git LFS pointers. The kit then travels with the source it brands, and nothing that
-builds from the repository needs extra setup to read it.
+each with the photo embedded, plus their PNGs. The kit is about 30 MB in all. These files are
+ordinary git objects, not Git LFS pointers. The kit then travels with the source it brands, and
+nothing that builds from the repository needs extra setup to read it.
 
 ## Considered options
 

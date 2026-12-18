@@ -21,8 +21,7 @@ fall:
 
 - **The optical cut**, `favicon.svg`, draws every size up to 32 px. Its rows sit half a unit over,
   so that every flat edge and every corner of a row lands on a pixel boundary at 16 px, and the
-  rows stay sharp in the
-  notification area.
+  rows stay sharp in the notification area.
 - **The detailed design**, `icon.svg`, draws every size above 32 px.
 
 | File | Design | Use |
@@ -51,8 +50,8 @@ The PNG sizes are 16, 20, 24, 28, 32 and 512 for `favicon-`, and 36, 40, 48, 64,
 | rule | `#354452` | |
 
 `system/tokens.json` holds the palette and the identity's full native theme, and
-`system/reo.css` the same colours for web pages. The theme reo ships, `data/theme.toml`, still
-draws Relative in its earlier amber colours until it takes these.
+`system/reo.css` the same colours for web pages. The theme reo ships, `data/theme.toml`, draws
+Relative in its earlier amber colours, not these.
 
 ## The rest of the kit
 
@@ -85,9 +84,9 @@ in commands.
 
 ## Regenerating the icon set
 
-The PNG and ICO files are generated, and only by `render-icon.mjs`. It needs only Node. To change
-the mark, edit the SVGs, mirror the change in the rows of `DESIGNS` in `render-icon.mjs`
-(`optical` for `favicon.svg`, `detailed` for `icon.svg`), and run:
+The icon set's PNG and ICO files are generated, and only by `render-icon.mjs`. It needs only Node.
+To change the mark, edit the SVGs, mirror the change in the rows of `DESIGNS` in
+`render-icon.mjs` (`optical` for `favicon.svg`, `detailed` for `icon.svg`), and run:
 
 ```bash
 node assets/brand/render-icon.mjs
@@ -95,7 +94,7 @@ node assets/brand/render-icon.mjs
 
 It writes the whole set into this folder. `scripts/brand-icons.test.mjs`, which CI runs, fails
 when a committed PNG or ICO frame differs by one pixel from what the renderer draws, or when the
-folder holds a PNG the set doesn't list.
+folder's `favicon-N.png` and `icon-N.png` files are not exactly the ones the set lists.
 
 The renderer averages 256 samples a pixel against the SVGs' shapes. Checked against the kit's own
 Inkscape renders, the mean difference per channel was at most 0.62 of 255 at every size, and no
