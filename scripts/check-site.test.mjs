@@ -145,6 +145,33 @@ describe("checkSite", () => {
     }
   });
 
+  test("a folder beside the site whose name starts with the site's is outside it", () => {
+    const sibling = `${root}-public`;
+    mkdirSync(sibling);
+    try {
+      writeFileSync(path.join(sibling, "index.html"), "<p>x</p>");
+      const directory = `../${path.basename(sibling)}`;
+      const config = GOOD["wrangler.jsonc"].replace('"./public"', JSON.stringify(directory));
+      const problems = checkSite(site({ ...GOOD, "wrangler.jsonc": config }));
+      assert.equal(problems.length, 1, problems.join("; "));
+      assert.match(problems[0], /not a folder in the site/);
+    } finally {
+      rmSync(sibling, { recursive: true, force: true });
+    }
+  });
+
+  test("an empty href and a protocol-relative URL name no local file", () => {
+    const html = `${GOOD["public/index.html"]}<a href="">this page</a>\n<script src="//cdn.example.com/x.js"></script>\n`;
+    assert.deepEqual(checkSite(site({ ...GOOD, "public/index.html": html })), []);
+  });
+
+  test("an OFL.txt holding another licence fails", () => {
+    const mit = "MIT License\n\nPermission is hereby granted, free of charge, to any person.\n";
+    const problems = checkSite(site({ ...GOOD, "public/fonts/inter/OFL.txt": mit }));
+    assert.equal(problems.length, 1, problems.join("; "));
+    assert.match(problems[0], /inter\.woff2/);
+  });
+
   test("a config that is missing or isn't JSON, or a malformed escape in a link, is a problem, not a crash", () => {
     const broken = {
       "a config that isn't JSON": { ...GOOD, "wrangler.jsonc": '{ "assets": { "directory": "./public" ' },
@@ -160,6 +187,18 @@ describe("checkSite", () => {
       }, what);
       assert.equal(problems.length, 1, `${what}: ${problems.join("; ")}`);
     }
+  });
+
+  test("a config whose strings hold //, /*, escaped quotes and commas reads as written", () => {
+    const config = `{
+  // A string may hold what looks like a comment, an escaped quote, or a trailing comma.
+  "name": "race-engineer-overlays",
+  "routes": ["https://example.com/*", "a 5\\" wheel, ]", "say \\"hi\\" // not a comment",],
+  "compatibility_date": "2026-12-18", /* a real comment */
+  "assets": { "directory": "./public", },
+}
+`;
+    assert.deepEqual(checkSite(site({ ...GOOD, "wrangler.jsonc": config })), []);
   });
 
   test("a comma before a bracket inside a config string is kept", () => {

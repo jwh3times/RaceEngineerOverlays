@@ -69,6 +69,10 @@ describe("pickDownload", () => {
     assert.equal(picked?.zip.size, 2105468);
   });
 
+  test("a stray null among the assets is skipped", () => {
+    assert.equal(pickDownload(release([null, ZIP, null, SUMS]))?.version, "0.1.59");
+  });
+
   test("a release with no zip gives nothing", () => {
     assert.equal(pickDownload(release([SUMS])), null);
     assert.equal(pickDownload(release([])), null);
@@ -90,12 +94,43 @@ describe("pickDownload", () => {
           "https://docs.github.com/rest/overview/resources-in-the-rest-api#rate-limiting",
       },
       "assets that aren't a list": { ...release([]), assets: { 0: ZIP } },
+      // Its assets sit where GitHub would put them for that tag, so only the tag check refuses it.
       "a tag that isn't a version": release(
-        [{ ...ZIP, name: "race-engineer-overlays-latest-windows-x64.zip" }, SUMS],
+        [
+          {
+            ...ZIP,
+            name: "race-engineer-overlays-latest-windows-x64.zip",
+            browser_download_url: `${DOWNLOAD}/latest/race-engineer-overlays-latest-windows-x64.zip`,
+          },
+          { ...SUMS, browser_download_url: `${DOWNLOAD}/latest/SHA256SUMS.txt` },
+        ],
         "latest",
+      ),
+      "a version inside a longer tag": release(
+        [
+          {
+            ...ZIP,
+            name: "race-engineer-overlays-xv0.1.59-windows-x64.zip",
+            browser_download_url: `${DOWNLOAD}/xv0.1.59/race-engineer-overlays-xv0.1.59-windows-x64.zip`,
+          },
+          { ...SUMS, browser_download_url: `${DOWNLOAD}/xv0.1.59/SHA256SUMS.txt` },
+        ],
+        "xv0.1.59",
+      ),
+      "a version with a suffix": release(
+        [
+          {
+            ...ZIP,
+            name: "race-engineer-overlays-v0.1.59x-windows-x64.zip",
+            browser_download_url: `${DOWNLOAD}/v0.1.59x/race-engineer-overlays-v0.1.59x-windows-x64.zip`,
+          },
+          { ...SUMS, browser_download_url: `${DOWNLOAD}/v0.1.59x/SHA256SUMS.txt` },
+        ],
+        "v0.1.59x",
       ),
       "a size that isn't a number": release([{ ...ZIP, size: "2 MB" }, SUMS]),
       "a negative size": release([{ ...ZIP, size: -1 }, SUMS]),
+      "an empty zip": release([{ ...ZIP, size: 0 }, SUMS]),
       "a zip URL off this repository's releases": release([
         { ...ZIP, browser_download_url: "https://example.com/race-engineer-overlays-v0.1.59-windows-x64.zip" },
         SUMS,
