@@ -20,9 +20,10 @@ the lap has no lap position (`None`), not iRacing's `-1` sentinel. reo records a
 tapes (`reo record`). The telemetry service publishes one snapshot per sim tick, with the derived
 state Relative needs, and `reo check` runs it over a whole tape. The overlay app, `reo-app`, draws
 the first widget, Relative, over iRacing: a dark timing slab of the nearest cars ahead and behind,
-each with its class colour, licence, iRating and time, the driver's row in amber, cars lapping or
-lapped in their own colours and cars in the pits faded. Where each widget sits and how it looks
-come from a layout file and a theme file, and a change saved to either shows while `reo-app` runs.
+each with its class colour, licence, iRating and time, the driver's row marked in lime, cars
+lapping or lapped in their own colours and cars in the pits faded. Where each widget sits and how
+it looks come from a layout file and a theme file, and a change saved to either shows while
+`reo-app` runs.
 
 ## Running `reo-app`
 
@@ -49,7 +50,7 @@ left out until the monitor returns.
 It draws them in a theme file, `%APPDATA%\reo\theme.toml`, also written from the shipped default on
 its first run: the font, the sizes and spacing, the colours, and Relative's columns. Every setting
 in it must be present, and its comments describe each one. A colour is `"#RRGGBB"`, or
-`{ rgb = "#RRGGBB", alpha = 0.82 }` to see through it. If the font isn't installed, the widgets
+`{ rgb = "#RRGGBB", alpha = 0.94 }` to see through it. If the font isn't installed, the widgets
 are drawn in Segoe UI.
 
 `reo-app` reads both files at start, whenever a monitor is added or removed or changes resolution

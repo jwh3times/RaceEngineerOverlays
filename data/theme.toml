@@ -43,19 +43,19 @@ time_width = 38
 pit_tag_width = 26
 
 [colors]
-background = { rgb = "#0C0E12", alpha = 0.82 }
+background = { rgb = "#090F15", alpha = 0.94 }
 header_rule = { rgb = "#FFFFFF", alpha = 0.08 }    # the line under a header
 row_alternate = { rgb = "#FFFFFF", alpha = 0.03 }  # laid over every other row
-text = "#E8EAED"
-muted = "#8A9099"                                  # secondary text
+text = "#F4F8FC"
+muted = "#B8C6D2"                                  # secondary text
 chip_text = "#FFFFFF"                              # on a dark chip
-chip_text_on_light = "#0C0E12"                     # on a light chip
+chip_text_on_light = "#090F15"                     # on a light chip
 shadow = { rgb = "#000000", alpha = 0.7 }
-driver_band = { rgb = "#FFB020", alpha = 0.22 }    # behind your own row
-driver_bar = "#FFB020"
-lapping = "#FF7A66"                                # a car lapping you
-lapped = "#6CB8FF"                                 # a car you are lapping
-pit_opacity = 0.42                                 # a car's row while it is in the pits
+driver_band = { rgb = "#D1FF38", alpha = 0.14 }    # behind your own row
+driver_bar = "#D1FF38"
+lapping = "#FF897A"                                # a car lapping you
+lapped = "#78C8FF"                                 # a car you are lapping
+pit_opacity = 0.68                                 # a car's row while it is in the pits
 
 [relative]
 # Left to right, from "class-position", "number", "name", "license", "rating"
