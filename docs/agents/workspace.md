@@ -8,6 +8,7 @@ none
 
 - `target/` (Cargo's build output)
 - `dist/` (a local release package, when one was built by hand)
+- `site/.wrangler/` (Wrangler's local state from `npx wrangler dev`)
 
 ## Never-remove paths
 

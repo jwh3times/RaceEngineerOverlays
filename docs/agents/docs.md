@@ -50,6 +50,11 @@
 - `assets/brand/campaign/copy.md`: the kit's campaign copy and image descriptions, which give the
   campaign images their alt text. `frozen`: it is the kit's own text, replaced only by a new
   revision of the kit.
+- `site/README.md`: the landing site: its files, its checks, seeing it locally, the images
+  `assets/social/render.mjs` renders, and how Workers Builds deploys it. Update when a file in
+  `site/` is added or removed, `site/wrangler.jsonc` or `site/public/_headers` changes, the page's
+  API call or fallback (`site/public/main.js`) changes, what `scripts/check-site.mjs` checks
+  changes, or `assets/social/render.mjs`'s outputs change.
 - `docs/agents/*.md`: settings the shared skills read. Update when this repository's process
   changes, or the `main` or tag rulesets do (`open-pr.md` lists the `main` rules, `releases.md`
   and `merging.md` the tag rules).
@@ -81,6 +86,11 @@
   the folders under `crates/` and `apps/`.
 - CLI commands in `README.md` and `AGENTS.md`: the `Command` enum in `apps/reo-cli/src/main.rs`.
 - Release zip contents in `README.md`: the `package` job in `.github/workflows/release.yml`.
+- The landing page's install steps, unsigned-download notes, log paths and Windows requirement
+  (`site/public/index.html`): `README.md`'s "Installing reo". The zip's name in
+  `site/public/release.js`: the `package` job in `.github/workflows/release.yml`; a rename there
+  leaves the page on its fallback link. The copies in `site/public/` (`reo.css`, the favicons and
+  `images/full-night.svg`): their originals in `assets/brand/`.
 - The toolchain in `README.md`, `AGENTS.md` and `docs/agents/dependabot.md`: `rust-toolchain.toml`;
   and the Node version in `AGENTS.md` and `docs/agents/dependabot.md`: `.nvmrc`.
 - Auto-merge, which `docs/agents/merging.md` says is disabled:

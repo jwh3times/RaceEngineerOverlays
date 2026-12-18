@@ -2,4 +2,6 @@
 *.png binary
 *.ico binary
 *.pdf binary
+*.webp binary
+*.woff2 binary
 assets/brand/campaign/*.svg -diff

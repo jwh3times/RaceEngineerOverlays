@@ -1,0 +1,57 @@
+<!doctype html>
+<!--
+  The social card, rendered by render.mjs at 1280×640 (GitHub's social preview) and 1200×630 (the
+  site's og:image). The campaign's layout, saying "alpha" where the kit's own card says "developer
+  preview". Sizes scale with the card's height.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: "Barlow Condensed"; font-style: italic; font-weight: 700; src: url("/site/public/fonts/barlow-condensed/barlow-condensed-700-italic.woff2") format("woff2"); }
+  @font-face { font-family: Inter; font-weight: 400 700; src: url("/site/public/fonts/inter/inter-variable.woff2") format("woff2"); }
+  @font-face { font-family: "DM Mono"; font-weight: 400; src: url("/site/public/fonts/dm-mono/dm-mono-400.woff2") format("woff2"); }
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: #090F15; }
+  .card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background:
+      linear-gradient(90deg, rgba(9, 15, 21, 0.9) 0%, rgba(9, 15, 21, 0.55) 34%, rgba(9, 15, 21, 0) 60%),
+      url("/assets/brand/campaign/chase.png") 70% 40% / cover no-repeat;
+    color: #F4F8FC;
+  }
+  .lockup { position: absolute; left: 10vh; top: 9.4vh; height: 6.3vh; }
+  h1 {
+    position: absolute;
+    left: 10vh;
+    top: 21vh;
+    margin: 0;
+    font: italic 700 22vh / 0.9 "Barlow Condensed";
+    text-transform: uppercase;
+    letter-spacing: 0.005em;
+  }
+  h1 span { display: block; }
+  h1 .pulse { color: #D1FF38; }
+  .line { position: absolute; left: 10vh; top: 67.5vh; margin: 0; font: 700 4.4vh / 1.2 Inter; }
+  .stage {
+    position: absolute;
+    left: 10vh;
+    bottom: 8.4vh;
+    margin: 0;
+    font: 400 2.35vh / 1 "DM Mono";
+    letter-spacing: 0.12em;
+    color: #B8C6D2;
+    word-spacing: 0.6em;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <img class="lockup" src="/assets/brand/identity/full-night.svg" alt="">
+    <h1><span>Know</span><span class="pulse">the gap.</span></h1>
+    <p class="line">Live relative timing for iRacing.</p>
+    <p class="stage">WINDOWS / ALPHA</p>
+  </div>
+</body>
+</html>

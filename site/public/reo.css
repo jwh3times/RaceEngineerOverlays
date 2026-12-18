@@ -1,0 +1,21 @@
+:root {
+  --reo-carbon: #090F15;
+  --reo-pulse: #D1FF38;
+  --reo-ice: #F4F8FC;
+  --reo-alloy: #B8C6D2;
+  --reo-panel: #16212C;
+  --reo-lapped: #78C8FF;
+  --reo-lapping: #FF897A;
+  --reo-rule: #354452;
+  --reo-font: Bahnschrift, "Segoe UI", sans-serif;
+  --reo-display: "Barlow Condensed", Impact, sans-serif;
+  --reo-body: Inter, "Segoe UI", sans-serif;
+  --reo-label: "DM Mono", Consolas, monospace;
+}
+.reo-slab { background:rgba(9,15,21,.94);color:var(--reo-ice);font:600 15px/25px var(--reo-font);font-variant-numeric:tabular-nums;width:352px;border-radius:4px;overflow:hidden }
+.reo-row { display:flex;gap:8px;padding:0 8px;border-left:4px solid transparent }
+.reo-row[data-driver] {background:rgba(209,255,56,.14);border-color:var(--reo-pulse)}
+.reo-row[data-pit] {opacity:.68}
+.reo-gap {margin-left:auto;text-align:right;width:38px}
+.reo-button {background:var(--reo-pulse);color:var(--reo-carbon);font:700 15px var(--reo-body);padding:12px 20px;border:0;border-radius:4px}
+.reo-button:focus-visible {outline:3px solid var(--reo-lapped);outline-offset:3px}

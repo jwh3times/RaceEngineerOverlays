@@ -1,0 +1,199 @@
+/* The landing page, on top of the kit's web CSS (reo.css, copied unchanged from assets/brand/system/). */
+
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/barlow-condensed/barlow-condensed-700-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: Inter;
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("fonts/inter/inter-variable.woff2") format("woff2");
+}
+@font-face {
+  font-family: "DM Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/dm-mono/dm-mono-400.woff2") format("woff2");
+}
+
+:root {
+  --class-a: #7FB2FF;
+  --class-b: #FFB869;
+  --licence-a: #1F5FD1;
+  --licence-b: #1A7F47; /* white chip text at 5.0:1, above AA's 4.5:1 */
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--reo-carbon); }
+
+body {
+  margin: 0;
+  color: var(--reo-ice);
+  font: 400 17px/1.6 var(--reo-body);
+}
+
+.wrap { width: min(1120px, 100% - 48px); margin-inline: auto; }
+
+a { color: var(--reo-ice); text-underline-offset: 3px; }
+a:hover { color: var(--reo-pulse); }
+
+/* Every focusable control shows the kit's focus ring. */
+a:focus-visible {
+  outline: 3px solid var(--reo-lapped);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+code { font: 400 0.88em var(--reo-label); color: var(--reo-ice); overflow-wrap: anywhere; }
+
+.skip {
+  position: absolute;
+  left: 16px;
+  top: -64px;
+  padding: 8px 12px;
+  background: var(--reo-panel);
+}
+.skip:focus-visible { top: 16px; }
+
+/* Hero: the campaign's clean plate, darkened on the left where the text sits. */
+.hero {
+  min-height: min(92vh, 860px);
+  display: flex;
+  align-items: center;
+  padding-block: 64px;
+  background:
+    linear-gradient(90deg, rgba(9, 15, 21, 0.96) 0%, rgba(9, 15, 21, 0.82) 38%, rgba(9, 15, 21, 0.2) 72%, rgba(9, 15, 21, 0.05) 100%),
+    linear-gradient(0deg, var(--reo-carbon) 0%, rgba(9, 15, 21, 0) 22%),
+    url("images/hero.webp") 68% center / cover no-repeat;
+}
+
+.lockup { display: block; width: min(390px, 80vw); height: auto; }
+
+h1 {
+  margin: 40px 0 16px;
+  font: italic 700 clamp(64px, 11vw, 136px) / 0.88 var(--reo-display);
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+h1 span { display: block; }
+h1 .pulse { color: var(--reo-pulse); }
+
+.lede { max-width: 34em; margin: 0 0 32px; font-size: 19px; }
+
+.download { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+
+.reo-button { display: inline-block; text-decoration: none; }
+.reo-button:hover { color: var(--reo-carbon); background: var(--reo-ice); }
+
+.checksums { font: 400 15px var(--reo-label); color: var(--reo-alloy); }
+
+.stage {
+  margin: 28px 0 0;
+  font: 400 14px var(--reo-label);
+  color: var(--reo-alloy);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+h2 {
+  margin: 0 0 16px;
+  font: italic 700 48px / 1 var(--reo-display);
+  text-transform: uppercase;
+}
+
+h3 { margin: 0 0 8px; font: 700 18px / 1.4 var(--reo-body); }
+
+/* Relative: the text beside an example slab. */
+.relative {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 48px;
+  align-items: center;
+  padding-block: 96px 64px;
+}
+.prose p { max-width: 36em; color: var(--reo-alloy); }
+
+.example { margin: 0; width: 352px; max-width: 100%; }
+.example .reo-slab { max-width: 100%; }
+.example figcaption { margin-top: 12px; font: 400 13px var(--reo-label); color: var(--reo-alloy); }
+
+.reo-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 8px 0 12px;
+  font: 600 11px / 20px var(--reo-font);
+  text-transform: uppercase;
+  color: var(--reo-alloy);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.reo-session { text-transform: none; }
+
+.reo-slab .reo-row:nth-child(odd) { background: rgba(255, 255, 255, 0.03); }
+.reo-row[data-class="a"] { border-left-color: var(--class-a); }
+.reo-row[data-class="b"] { border-left-color: var(--class-b); }
+.reo-slab .reo-row[data-driver] { background: rgba(209, 255, 56, 0.14); border-left-color: var(--reo-pulse); }
+
+.reo-pos { width: 20px; text-align: right; color: var(--reo-alloy); }
+.reo-num { width: 30px; font-size: 13px; }
+[data-class="a"] .reo-num { color: var(--class-a); }
+[data-class="b"] .reo-num { color: var(--class-b); }
+.reo-name { flex: 1; min-width: 0; white-space: nowrap; }
+.reo-name[data-lapping] { color: var(--reo-lapping); }
+.reo-name[data-lapped] { color: var(--reo-lapped); }
+.reo-lic {
+  align-self: center;
+  width: 44px;
+  font-size: 11px;
+  line-height: 15px;
+  text-align: center;
+  color: #FFFFFF;
+  border-radius: 2px;
+}
+.reo-lic[data-lic="a"] { background: var(--licence-a); }
+.reo-lic[data-lic="b"] { background: var(--licence-b); }
+.reo-rating { width: 34px; text-align: right; font-size: 13px; color: var(--reo-alloy); }
+
+/* Install: the steps, then the notes on the unsigned download and the logs. */
+.install { padding-block: 64px 96px; border-top: 1px solid var(--reo-rule); }
+
+.steps { margin: 0 0 48px; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 20px; max-width: 46em; }
+.steps li { counter-increment: step; position: relative; padding-left: 44px; }
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -2px;
+  font: italic 700 32px / 1 var(--reo-display);
+  color: var(--reo-pulse);
+}
+
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+.notes > div { background: var(--reo-panel); border-radius: 4px; padding: 24px; }
+.notes ul { margin: 0; padding-left: 20px; }
+.notes li + li { margin-top: 10px; }
+.notes p { margin: 0; }
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  padding-block: 32px 48px;
+  border-top: 1px solid var(--reo-rule);
+  font-size: 15px;
+}
+
+@media (max-width: 820px) {
+  .relative { grid-template-columns: 1fr; padding-block: 64px 48px; }
+  .hero { min-height: auto; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .reo-button, a { transition: color 120ms, background-color 120ms; }
+}
