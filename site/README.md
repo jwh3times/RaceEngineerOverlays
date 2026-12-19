@@ -78,4 +78,5 @@ in GitHub. It is connected in the Cloudflare dashboard:
   `*`, so every push to `main` deploys, and `/land` watches the deploy's check
   (`docs/agents/merging.md`, "Deploys").
 - **Preview builds:** on, for every other branch, with the preview command `npx wrangler preview`.
-  Cloudflare comments each pull request's preview address on it.
+  Cloudflare comments each pull request's preview address on it. The command needs the `previews`
+  block in `wrangler.jsonc`, even empty, and fails the build without it.
