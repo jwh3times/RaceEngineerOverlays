@@ -2,9 +2,10 @@
 
 One static page where a driver finds Race Engineer Overlays (reo) and downloads it: what reo does,
 the latest release, an example of Relative and the install steps for the alpha. Cloudflare serves
-it as a Worker with static assets and no script, at
-<https://race-engineer-overlays.jerryholland00.workers.dev> until a custom domain is added. Plain
-HTML, CSS and a few lines of JavaScript: no build step, no dependencies, no analytics.
+it as a Worker with static assets and no script, at <https://fennecracing.com> and
+`www.fennecracing.com`; its `workers.dev` address,
+<https://race-engineer-overlays.jerryholland00.workers.dev>, serves it too. Plain HTML, CSS and a
+few lines of JavaScript: no build step, no dependencies, no analytics.
 
 ## What's here
 
@@ -74,6 +75,9 @@ Workers Builds, Cloudflare's GitHub integration, deploys the site. No Cloudflare
 in GitHub. It is connected in the Cloudflare dashboard:
 
 - **Root directory:** `site`.
+- **Custom domains:** `fennecracing.com` and `www.fennecracing.com`, registered with Cloudflare and
+  added on the Worker's **Domains** tab. `wrangler.jsonc` lists no `routes`, so a deploy leaves them
+  as they are; a config that did list custom domains would replace the dashboard's set with its own.
 - **Production branch:** `main`, deployed with `npx wrangler deploy`. The build watch path is
   `*`, so every push to `main` deploys, and `/land` watches the deploy's check
   (`docs/agents/merging.md`, "Deploys").
