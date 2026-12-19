@@ -71,7 +71,12 @@ tag, with no bypass actor (`gh api repos/jwh3times/RaceEngineerOverlays/rulesets
 `gh api repos/jwh3times/RaceEngineerOverlays/rulesets`), so a mis-stamped tag can't be moved or deleted.
 
 **The stamp commit runs no workflow.** Its `[skip ci]` keeps CI and `Release` off it, so its CodeQL
-analysis is the only run it shows. Nothing deploys from `main`.
+analysis is the only run it shows.
+
+**The merge deploys the landing site.** Cloudflare's Workers Builds builds each push to `main`
+and deploys `site/` to the `race-engineer-overlays` Worker, reporting a check on the merge commit
+(`Deploys`, below; `site/README.md`, "Deploying"). The site reads the latest release from GitHub
+as it loads, so a release needs no deploy of its own.
 
 ## `CHANGELOG.md`
 
@@ -81,3 +86,9 @@ check fails a branch that adds, removes or renumbers a section or adds entries t
 ## Release workflow
 
 `release.yml`
+
+## Deploys
+
+- `check: Workers Builds: race-engineer-overlays`, on the merge commit: Cloudflare's Workers
+  Builds deploys the landing site from `main` (`site/README.md`, "Deploying"). Its build watch path
+  is `*`, so every merge deploys, whether or not it touches `site/`.

@@ -74,6 +74,8 @@ Workers Builds, Cloudflare's GitHub integration, deploys the site. No Cloudflare
 in GitHub. It is connected in the Cloudflare dashboard:
 
 - **Root directory:** `site`.
-- **Production branch:** `main`, deployed with `npx wrangler deploy`.
+- **Production branch:** `main`, deployed with `npx wrangler deploy`. The build watch path is
+  `*`, so every push to `main` deploys, and `/land` watches the deploy's check
+  (`docs/agents/merging.md`, "Deploys").
 - **Preview builds:** on, for every other branch, with the preview command `npx wrangler preview`.
   Cloudflare comments each pull request's preview address on it.
