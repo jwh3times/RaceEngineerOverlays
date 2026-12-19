@@ -6,6 +6,9 @@ Fast, native sim-racing overlays: a Rust telemetry core, and widgets drawn with 
 transparent overlay per monitor and arranged in an in-overlay edit mode. reo 1.0 is for iRacing; Le
 Mans Ultimate, ACC and AMS2 follow after it, behind the same model.
 
+To see what it draws, download it and install it, visit
+[fennecracing.com](https://fennecracing.com).
+
 The goal is overlays that cost the sim nothing you'd notice on a triple-1440p rig, with no
 garbage-collection stutter. reo holds a firm performance budget on frame time, CPU and memory,
 checked on the rig before every promoted release. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
@@ -29,7 +32,8 @@ it looks come from a layout file and a theme file, and a change saved to either 
 
 reo is an alpha. It needs Windows 10 22H2 or Windows 11.
 
-1. Download `race-engineer-overlays-v<version>-windows-x64.zip` from the
+1. Download `race-engineer-overlays-v<version>-windows-x64.zip` from
+   [fennecracing.com](https://fennecracing.com), or from the
    [latest release](https://github.com/jwh3times/RaceEngineerOverlays/releases/latest).
 2. Unzip it into a folder of your choice, and run `reo-app.exe` from there.
 3. Look for reo's icon in the notification area: reo is running, and it shows Relative once you're
