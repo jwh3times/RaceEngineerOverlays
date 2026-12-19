@@ -5,5 +5,8 @@
   "compatibility_date": "2026-12-18",
   "assets": {
     "directory": "./public"
-  }
+  },
+  // Workers Builds runs `npx wrangler preview` for each pull request, which needs this block,
+  // even empty (site/README.md, "Deploying").
+  "previews": {}
 }

@@ -2,9 +2,9 @@
 
 One static page where a driver finds Race Engineer Overlays (reo) and downloads it: what reo does,
 the latest release, an example of Relative and the install steps for the alpha. Cloudflare serves
-it as a Worker with static assets and no script, at `race-engineer-overlays.<account>.workers.dev`
-until a custom domain is added. Plain HTML, CSS and a few lines of JavaScript: no build step, no
-dependencies, no analytics.
+it as a Worker with static assets and no script, at
+<https://race-engineer-overlays.jerryholland00.workers.dev> until a custom domain is added. Plain
+HTML, CSS and a few lines of JavaScript: no build step, no dependencies, no analytics.
 
 ## What's here
 
@@ -74,6 +74,9 @@ Workers Builds, Cloudflare's GitHub integration, deploys the site. No Cloudflare
 in GitHub. It is connected in the Cloudflare dashboard:
 
 - **Root directory:** `site`.
-- **Production branch:** `main`, deployed with `npx wrangler deploy`.
+- **Production branch:** `main`, deployed with `npx wrangler deploy`. The build watch path is
+  `*`, so every push to `main` deploys, and `/land` watches the deploy's check
+  (`docs/agents/merging.md`, "Deploys").
 - **Preview builds:** on, for every other branch, with the preview command `npx wrangler preview`.
-  Cloudflare comments each pull request's preview address on it.
+  Cloudflare comments each pull request's preview address on it. The command needs the `previews`
+  block in `wrangler.jsonc`, even empty, and fails the build without it.
