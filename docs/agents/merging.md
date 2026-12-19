@@ -47,6 +47,15 @@ merge commit and creates the GitHub Release. Confirm with `git tag --points-at <
 tag is on the merge, not on `main`'s new tip. A run whose stamp found `main` moved ends green with a
 notice and skips `package`; the next merge's run releases and packages both.
 
+**A `tag` job that fails at "Create release App token"** with a 401, "A JSON web token could not be
+decoded", was refused the release App's key: the `RELEASE_APP_PRIVATE_KEY` secret in the `release`
+environment no longer matches a key the App holds (it happened on 2026-12-18, hours after the same
+secret had released v0.1.60, and a new key cleared it). The owner generates a new private
+key in the App's settings and stores it with
+`gh secret set RELEASE_APP_PRIVATE_KEY --env release -R jwh3times/RaceEngineerOverlays < <key.pem>`,
+then re-runs the run's failed jobs (`gh run rerun <run id> --failed`), which tags, stamps and
+packages the merge as usual.
+
 **Then the `package` job** builds each released tag on Windows from the tag itself and uploads
 `race-engineer-overlays-v<x.y.z>-windows-x64.zip` and `SHA256SUMS.txt` to its Release. Confirm with
 `gh release view v<x.y.z> --json assets --jq '.assets[].name'`. Its "The binaries report the tag"
