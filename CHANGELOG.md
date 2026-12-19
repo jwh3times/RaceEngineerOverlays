@@ -15,6 +15,15 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.63] - 2026-12-19
+
+### Changed
+
+- The landing site is live at <https://race-engineer-overlays.jerryholland00.workers.dev>.
+  Cloudflare's Workers Builds deploys it from `main` on every merge, and builds a preview for each
+  pull request. The merging guide names the deploy's check, so `/land` confirms the deploy after a
+  merge.
+
 ## [0.1.62] - 2026-12-18
 
 ### Changed
