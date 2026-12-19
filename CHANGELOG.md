@@ -15,6 +15,13 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.64] - 2026-12-19
+
+### Changed
+
+- The landing site moves to <https://fennecracing.com>, and the README links it, near the top and in
+  "Installing reo". The repository's website field points there too.
+
 ## [0.1.63] - 2026-12-19
 
 ### Changed
