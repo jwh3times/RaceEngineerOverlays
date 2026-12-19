@@ -2,9 +2,9 @@
 
 One static page where a driver finds Race Engineer Overlays (reo) and downloads it: what reo does,
 the latest release, an example of Relative and the install steps for the alpha. Cloudflare serves
-it as a Worker with static assets and no script, at `race-engineer-overlays.<account>.workers.dev`
-until a custom domain is added. Plain HTML, CSS and a few lines of JavaScript: no build step, no
-dependencies, no analytics.
+it as a Worker with static assets and no script, at
+<https://race-engineer-overlays.jerryholland00.workers.dev> until a custom domain is added. Plain
+HTML, CSS and a few lines of JavaScript: no build step, no dependencies, no analytics.
 
 ## What's here
 
