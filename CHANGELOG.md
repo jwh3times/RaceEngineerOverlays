@@ -15,6 +15,12 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.65] - 2026-12-19
+
+### Changed
+
+- docs: name Fennec Racing and its products in the glossary (#134)
+
 ## [0.1.64] - 2026-12-19
 
 ### Changed
