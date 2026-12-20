@@ -1,9 +1,29 @@
-# Race Engineer Overlays
+# Fennec Overlays
 
 The language of sim-racing overlays: the information shown to a driver on top of the sim while
 they race, and the sims it comes from.
 
 ## Language
+
+### Brand
+
+**Fennec Racing**:
+The brand both of its products ship under, Fennec Overlays and Fennec Insights.
+_Avoid_: Race Engineer Overlays, ApexRacers (the products' former names)
+
+**Fennec Overlays**:
+The product this glossary describes: the overlay a driver runs on Windows while racing.
+_Avoid_: Race Engineer Overlays (its former name)
+
+**Fennec Insights**:
+The other Fennec Racing product: a web app comparing a driver's weekly lap times with the whole
+field's.
+_Avoid_: ApexRacers (its former name)
+
+**reo**:
+Fennec Overlays' codename inside its code: its crates and its developer CLI. A driver never sees
+it.
+_Avoid_: in anything a driver reads
 
 ### Sims and their data
 
