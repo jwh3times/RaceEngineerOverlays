@@ -15,6 +15,13 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.67] - 2026-12-21
+
+### Fixed
+
+- The Windows thread priority test now waits for the worker to start before checking its
+  name and priority, preventing intermittent failures when the worker starts slowly.
+
 ## [0.1.66] - 2026-12-21
 
 ### Changed
