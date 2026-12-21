@@ -126,12 +126,16 @@ mod tests {
     fn after_lowering_every_thread_runs_below_normal_including_new_ones() {
         lower_priority().unwrap();
         let (done, wait) = mpsc::channel::<()>();
+        let (ready, started) = mpsc::channel();
         let worker = std::thread::Builder::new()
             .name("reo-test-worker".into())
             .spawn(move || {
+                ready.send(()).unwrap();
                 let _ = wait.recv();
             })
             .unwrap();
+        // spawn can return before the worker has set its Windows thread description.
+        started.recv().unwrap();
 
         let mut threads = Vec::new();
         sample(&mut threads).unwrap();
