@@ -15,6 +15,12 @@ released in 0.1.0._
 
 No unreleased changes.
 
+## [0.1.69] - 2026-12-22
+
+### Changed
+
+- ci(deps): bump `actions/create-github-app-token` from `3.4.0` to `3.5.0` in the actions-minor-and-patch group (#139)
+
 ## [0.1.68] - 2026-12-21
 
 ### Changed
